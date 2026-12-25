@@ -1,0 +1,1185 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Living world</title>
+<meta name="claude:search" content="An endless seascape made entirely of dots of light. A sea and sky drift from dawn through day, dusk and moonlit night into storm and lightning. The sea catches fire, sparks become stars, a black hole swallows everything, and the world is born again. Touch the water, drag the sky for wind, hold the sky for a storm or a black hole. Rare visitors pass by, and optional sound is generated live. Interactive generative art, ambient ocean and weather simulation.">
+<style>
+:root{color-scheme:dark;--ink:#dce9ff;--chip:#050b26}
+*{box-sizing:border-box}
+html,body{height:100%}
+body{margin:0;background:#050b26;color:var(--ink);font:500 14px/1 Inter,"SF Pro Text","Segoe UI",Roboto,system-ui,sans-serif;overflow:hidden}
+canvas{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
+#shade{position:fixed;inset:auto 0 0;height:230px;pointer-events:none;background:linear-gradient(to top,color-mix(in srgb,var(--chip) 88%,transparent),color-mix(in srgb,var(--chip) 62%,transparent) 42%,transparent);transition:opacity 1.2s}
+#dock{position:fixed;left:50%;bottom:max(8px,env(safe-area-inset-bottom,0px));transform:translateX(-50%);display:flex;align-items:flex-end;gap:12px;width:min(900px,calc(100vw - 24px))}
+#hint{position:fixed;left:50%;bottom:112px;transform:translateX(-50%);margin:0;width:max-content;max-width:calc(100vw - 40px);line-height:1.4;text-align:center;text-wrap:balance;pointer-events:none;transition:opacity 1.2s}
+#hint.gone{opacity:0}
+#hint,#time span{text-shadow:0 0 3px var(--chip),0 0 10px var(--chip),0 0 22px var(--chip)}
+#hint:not(.gone){background:radial-gradient(closest-side,color-mix(in srgb,var(--chip) 78%,transparent),transparent);padding:34px 60px;bottom:78px;max-width:100vw}
+button{border:0;background:none;color:inherit;font:inherit;cursor:pointer;-webkit-tap-highlight-color:transparent}
+button:focus-visible,input:focus-visible{outline:2px solid var(--ink);outline-offset:-2px;border-radius:12px}
+.tool{flex:none;width:44px;height:44px;padding:0;border-radius:50%;display:grid;place-items:center;transition:opacity 1.2s,background .2s}
+.tool:hover{background:color-mix(in srgb,var(--ink) 14%,transparent)}
+svg{width:20px;height:20px;fill:currentColor;stroke:currentColor;stroke-width:1.4;stroke-linejoin:round;stroke-linecap:round}
+#sound svg path+path,#sound svg path+path+path{fill:none;stroke-width:1.8}
+#speaker{position:relative;flex:none;width:44px;height:44px}
+#level{position:absolute;left:22px;bottom:44px;width:116px;height:44px;margin:0;transform-origin:0 100%;transform:translateX(22px) rotate(-90deg);appearance:none;-webkit-appearance:none;background:none;cursor:pointer;touch-action:none;transition:opacity 1.2s}
+#level::-webkit-slider-runnable-track{height:3px;border-radius:3px;background:linear-gradient(90deg,var(--ink) var(--v),color-mix(in srgb,var(--ink) 32%,transparent) var(--v))}
+#level::-moz-range-track{height:3px;border-radius:3px;background:linear-gradient(90deg,var(--ink) var(--v),color-mix(in srgb,var(--ink) 32%,transparent) var(--v))}
+#level::-webkit-slider-thumb{-webkit-appearance:none;width:14px;height:14px;margin-top:-5.5px;border:0;border-radius:50%;background:#fff;box-shadow:0 0 0 4px color-mix(in srgb,var(--chip) 55%,transparent)}
+#level::-moz-range-thumb{width:14px;height:14px;border:0;border-radius:50%;background:#fff;box-shadow:0 0 0 4px color-mix(in srgb,var(--chip) 55%,transparent)}
+#speaker:not(:has(.on)) #level{opacity:.55}
+#sound.low .far{display:none}
+.tool.on .off,.tool:not(.on) .lit{display:none}
+#time{position:relative;flex:1;height:84px}
+#time button{position:absolute;top:0;left:calc(7px + (100% - 14px)*var(--at));height:46px;padding:14px 5px 0;transform:translateX(-50%);white-space:nowrap;opacity:.72;transition:opacity .4s}
+#time button:hover,#time button[aria-current=true]{opacity:1}
+#time button[aria-current=true]{font-weight:650}
+#m0{margin-left:12px}
+#u{position:absolute;left:0;bottom:0;width:100%;height:44px;margin:0;appearance:none;-webkit-appearance:none;background:none;cursor:pointer;transition:opacity 1.2s}
+#u::-webkit-slider-runnable-track{height:3px;border-radius:3px;background:var(--journey)}
+#u::-moz-range-track{height:3px;border-radius:3px;background:var(--journey)}
+#u::-webkit-slider-thumb{-webkit-appearance:none;width:14px;height:14px;margin-top:-5.5px;border:0;border-radius:50%;background:#fff;box-shadow:0 0 0 4px color-mix(in srgb,var(--chip) 55%,transparent),0 0 14px #fff8}
+#u::-moz-range-thumb{width:14px;height:14px;border:0;border-radius:50%;background:#fff;box-shadow:0 0 0 4px color-mix(in srgb,var(--chip) 55%,transparent),0 0 14px #fff8}
+.idle:not(:has(#dock:hover)):not(:has(:focus-visible)) :is(#shade,.tool,#time button,#level){opacity:0}
+.idle:not(:has(#dock:hover)):not(:has(:focus-visible)) #u{opacity:.4}
+.idle canvas{cursor:none}
+@media(max-width:760px){#time button{width:30px;padding:0}#m0{margin:0}#time span{position:absolute;left:50%;top:15px;transform:translateX(-50%);opacity:0;pointer-events:none}#time button::before{content:"";position:absolute;left:13px;top:43px;width:4px;height:4px;border-radius:50%;background:currentColor}
+#time button[aria-current=true] span{opacity:1}#m0 span{left:8px;transform:none}#m7 span,#m8 span{left:auto;right:0;transform:none}#dock{gap:6px}}
+@media(prefers-reduced-motion:reduce){#shade,#hint,.tool,#u,#level,#time button{transition:none}}
+</style>
+</head>
+<body>
+<canvas id="c" role="img" aria-label="A sea and sky made of dots of light, moving from dawn to night, storm, fire, stars and a black hole, and back to dawn."></canvas>
+<div id="shade"></div>
+<p id="hint">Touch the sea. Drag the sky for wind. Hold the sky and see what answers.</p>
+<div id="dock">
+<button id="play" class="tool" aria-label="Pause"><svg viewBox="0 0 24 24" aria-hidden="true" class="off"><path d="M8.2 5.4v13.2L18.6 12Z"/></svg><svg viewBox="0 0 24 24" aria-hidden="true" class="lit"><path d="M7.2 5.5h2.600v13H7.200ZM14.200 5.500h2.600v13h-2.600Z"/></svg></button>
+<div id="time"></div>
+<div id="speaker"><input id="level" type="range" min="0" max="100" step="1" value="70" aria-label="Volume">
+<button id="sound" class="tool" aria-label="Turn sound on" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true" class="off"><path d="M4.500 9.700v4.600h3.200l4.300 3.700V6L7.700 9.700Z"/><path d="m16 9.700 4.600 4.600m0-4.600L16 14.300"/></svg><svg viewBox="0 0 24 24" aria-hidden="true" class="lit"><path d="M4.500 9.700v4.600h3.200l4.300 3.700V6L7.700 9.700Z"/><path d="M15.300 9.200a4 4 0 0 1 0 5.600"/><path class="far" d="M17.900 6.700a7.500 7.500 0 0 1 0 10.600"/></svg></button></div>
+</div>
+<script>
+{
+const $ = id => document.getElementById(id), cv = $('c');
+const gl = cv.getContext('webgl2', {antialias: false, alpha: false, powerPreference: 'high-performance'});
+const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), mix = (a, b, t) => a + (b - a) * t;
+const smooth = (a, b, v) => { v = clamp((v - a) / (b - a)); return v * v * (3 - 2 * v); };
+const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+// ---------- The cycle: one number, u, runs from 0 to 1 and round again ----------
+const CYCLE = 210;                              // seconds for the whole journey
+const MOMENTS = [
+  {name: 'Dawn',  mark: '#f0ab94', at: 0,    top: '#232c63', low: '#e08d78', cloud: '#ffd3b5', deep: '#1a2450', sea: '#ffcdaa', body: '#ffe6b0'},
+  {name: 'Day',   mark: '#8fd6f7', at: .11,  top: '#1673bd', low: '#9ad6ea', cloud: '#ffffff', deep: '#07466f', sea: '#d3f5ff', body: '#fffbe0'},
+  {name: 'Dusk',  mark: '#f5813f', at: .225, top: '#2e1b52', low: '#e8612c', cloud: '#ffb873', deep: '#28102f', sea: '#ffa061', body: '#ffd772'},
+  {name: 'Night', mark: '#5f86e0', at: .335, top: '#040a24', low: '#12295f', cloud: '#a9c6f5', deep: '#030919', sea: '#aecdff', body: '#fff1cc'},
+  {name: 'Storm', mark: '#9db4b4', at: .47,  top: '#0a1114', low: '#33454b', cloud: '#a9bfc0', deep: '#071012', sea: '#b4cfcc', body: '#e8efe6'},
+  {name: 'Fire',  mark: '#ff5c1f', at: .61,  top: '#120305', low: '#6a1a08', cloud: '#e8622a', deep: '#120305', sea: '#ff8a3a', body: '#ffe2a0'},
+  {name: 'Stars', mark: '#9a86ff', at: .735, top: '#04030f', low: '#1d1446', cloud: '#b9a2ff', deep: '#04030f', sea: '#93abff', body: '#fff3d6'},
+  {name: 'Black hole', mark: '#ffb95c', at: .845, top: '#020207', low: '#0b0818', cloud: '#9a86dd', deep: '#030309', sea: '#8590dc', body: '#ffdca6'},
+  {name: 'Rebirth', mark: '#fff0d2', at: .95, top: '#020206', low: '#020206', cloud: '#ffdcae', deep: '#020206', sea: '#ffd9ae', body: '#fff0cf'},
+];
+// When each force of nature is awake, as a function of u
+const BIRTH = .957;                             // you come out of the light, above a new sea
+const window_ = (u, a, b, c, d) => smooth(a, b, u) * (1 - smooth(c, d, u));
+const NATURE = {
+  storm: u => window_(u, .385, .455, .545, .60),
+  fire: u => window_(u, .535, .605, .655, .725),
+  cosmic: u => u < BIRTH ? smooth(.655, .735, u) : 0,
+  hole: u => u < BIRTH ? smooth(.765, .85, u) : 0,
+  loom: u => u < BIRTH ? smooth(.79, .868, u) : 0,                       // it comes closer, so you can look inside
+  // the journey through the hole
+  dive: u => u < BIRTH ? clamp((u - .866) / .040) : 0,                   // leaving the boat and falling towards it
+  noodle: u => u < BIRTH ? smooth(.874, .899, u) : 0,                    // gravity pulls everything into long strands
+  stream: u => u < BIRTH ? 3.4 * clamp((u - .836) / .052) ** 1.6 : 0,      // first the world only flows in, slowly at first
+  tunnel: u => u < BIRTH ? smooth(.9075, .914, u) : 0,                   // a breath of darkness, then points of light
+  warp: u => u < BIRTH ? smooth(.914, .927, u) : 0,                      // ... which stretch as you reach the speed of light
+  light: u => u < BIRTH ? smooth(.924, BIRTH + .006, u) ** 2.6 : 1 - smooth(BIRTH, BIRTH + .018, u),
+  arrive: u => u < BIRTH ? 1 : clamp((u - BIRTH) / .036),
+};
+// The fall has two halves. First a calm, straight pull, until a quarter of the way is left. Only then do you start to circle:
+// slowly at first, three turns, each one tighter and quicker.
+const CLOSE = .885, circling = u => clamp((u - CLOSE) / (.906 - CLOSE));
+const closer = u => { const t = circling(u); return Math.exp((A < 1 ? .80 : .92) * smooth(.866, CLOSE + .001, u) + .35 * t ** 1.5 + 2.15 * t ** 4); };
+function spiral(u) {
+  const t = clamp((u - .856) / .050); if (!t || u > .9075) return {x: 0, y: 0, roll: 0, ax: [1, 0], tilt: 0, swirl: .55};
+  const a = (calm ? 1 : 2.6) * 2 * Math.PI * t ** 1.45, wide = smooth(0, .20, t) * (1 - smooth(.55, 1, t)) * (calm ? .5 : 1);
+  const roll = calm ? 0 : .20 * Math.sin(a) * wide - 2 * Math.PI * smooth(.62, 1, t) ** 2 * .5, b = a - roll;
+  return {x: Math.cos(a) * wide * Math.min(.46, A * .24), y: Math.sin(a) * wide * .20, roll, ax: [Math.cos(b), Math.sin(b)], tilt: smooth(.35, 1, t) * (calm ? .5 : .84), swirl: .55 + .65 * smooth(.2, .9, t)};
+}
+const KEYS = ['top', 'low', 'cloud', 'deep', 'sea', 'body'];
+for (const m of MOMENTS) for (const k of KEYS) m[k] = [1, 3, 5].map(i => (parseInt(m[k].slice(i, i + 2), 16) / 255) ** 2.2);
+const tint = {};
+function colours(u, storm) {
+  let i = MOMENTS.length - 1; while (i > 0 && MOMENTS[i].at > u) i--;
+  const a = MOMENTS[i], b = MOMENTS[(i + 1) % MOMENTS.length], end = b.at || 1;
+  const t = u >= BIRTH ? smooth(-.45, .5, (u - BIRTH) / (1 - BIRTH)) : smooth(.12, .88, (u - a.at) / (end - a.at)), natural = NATURE.storm(u);
+  const extra = clamp(storm - natural) * .85, wild = MOMENTS[4];     // a storm you brew yourself darkens any hour
+  for (const k of KEYS) tint[k] = a[k].map((v, c) => mix(mix(v, b[k][c], t), wild[k][c], extra) ** (1 / 2.2));
+}
+
+// ---------- Shaders ----------
+const COMMON = `#version 300 es
+precision highp float;
+uniform float A, clock, storm, wind, flash, px, dens;   // A = screen shape, px = pixels per css pixel
+uniform vec4 body;                                      // sun or moon: x, y, how bright, how moon-like
+uniform vec3 top, low, cloud, deep, seaCol, bodyCol;
+uniform vec2 strike;                                    // where lightning is, on screen
+uniform vec4 rings[12];                                 // touches: x, z, age, strength
+uniform vec4 swell;                                     // a held wave: x, z, height, size
+uniform float fire, cosmic, hole, dive, noodle, tunnel, warp, light, arrive, flow, run;
+uniform vec4 fall;                                      // the whirl seen from its rim: which way it leans, how much, how tightly wound
+uniform vec3 hc;                                        // black hole: x, y, size
+uniform vec2 origin;                                    // where the fire began, on the water
+uniform vec4 cam;                                       // you are in a small boat: roll, slide, lift, eye height
+const float HORIZON = .08, F = 1.4;
+vec2 look(vec2 p){ float a = cos(cam.x), b = sin(cam.x); p = p * vec2(A, 1.) - vec2(0., HORIZON); return (mat2(a, b, -b, a) * p + vec2(cam.y, cam.z + HORIZON)) / vec2(A, 1.); }
+vec2 unlook(vec2 p){ float a = cos(cam.x), b = sin(cam.x); p = p * vec2(A, 1.) - vec2(cam.y, cam.z + HORIZON); return (mat2(a, -b, b, a) * p + vec2(0., HORIZON)) / vec2(A, 1.); }
+float hash(vec2 p){ p = fract(p * vec2(.1031, .1030)); p += dot(p, p.yx + 33.33); return fract((p.x + p.y) * p.x); }
+float noise(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.-2.*f);
+  return mix(mix(hash(i), hash(i+vec2(1,0)), f.x), mix(hash(i+vec2(0,1)), hash(i+vec2(1,1)), f.x), f.y); }
+vec3 glowing(float h){                                  // the colour of heat
+  vec3 c = mix(vec3(.36,.03,.02), vec3(.93,.20,.03), smoothstep(0., .38, h));
+  c = mix(c, vec3(1.,.56,.09), smoothstep(.34, .66, h)); return mix(c, vec3(1.,.93,.66), smoothstep(.66, 1., h)); }
+float burnAt(vec2 p){                                   // fire spreads outwards from the strike, in drifting patches
+  float reach = pow(fire, 1.6) * 46., d = length((p - origin) * vec2(1., .6)) - noise(p * .7) * 2.5;
+  return smoothstep(reach, reach - 3., d) * mix(.45, 1., smoothstep(.30, .60, noise(p * vec2(.34, .26) + vec2(clock * .05, 4.)))) * smoothstep(0., .25, fire); }
+// Near the hole gravity stretches everything into strands. s: where the dot was at rest, r: two random numbers.
+// Gives back a place on a strand, how lit that side of it is, and how far in it has gone.
+uniform float stream;
+// Everything drifts into the hole in winding rivers, some faster than others, and is renewed where it began
+vec2 flowIn(vec2 P, float r, out float seen_, out float g){
+  vec2 v = P - hc.xy; float l = length(v), mouth = .5 * hc.z; seen_ = 1.; g = 0.; if (l <= 2.62 * hc.z) return P;
+  vec2 d = v / l; float q = max(stream - 1.7 * fract(r * 7.31), 0.) * (.75 + .50 * noise(d * 13. + 3.)); g = fract(q);
+  float a = atan(v.y, v.x) + 1.0 * g * g;
+  seen_ = (q < 1. ? 1. : smoothstep(0., .2, g)) * (1. - smoothstep(.90, 1., g));
+  return hc.xy + vec2(cos(a), sin(a)) * (mouth + (l - mouth) * (1. - pow(g, 1.5))); }
+// The whole sea pours into the mouth of the hole, the way water runs into a funnel: wide below, gathering as it goes, in and not behind
+vec2 funnel(vec2 P, float r, out float seen_, out float g){
+  float q = max(stream - 1.7 * fract(r * 7.31), 0.) * (.85 + .30 * noise(P * vec2(3., 4.))); g = fract(q);
+  float dx = P.x - hc.x; vec2 end = vec2(hc.x + dx / (abs(dx) + .55) * 1.7 * hc.z, hc.y - .55 * hc.z);
+  float up = pow(g, 1.35), in_ = smoothstep(0., 1., pow(g, .85));
+  vec2 p = vec2(mix(P.x, end.x, in_), mix(P.y, end.y, up));
+  p.x += (end.y - P.y) * .16 * sin(3.14159 * g) * g;                                      // one gentle turn on the way in
+  seen_ = (q < 1. ? 1. : smoothstep(0., .14, g)) * (1. - smoothstep(.86, 1., g)) * step(fract(r * 13.7), mix(1., .55, smoothstep(.45, .9, g)));
+  return p; }
+// the colour changes a little with every bit of the climb: blue, violet, rose, gold
+vec3 hotter(vec3 c, float g){
+  vec3 hot = mix(mix(vec3(.55,.42,.96), vec3(.94,.48,.54), smoothstep(.40, .70, g)), vec3(1.,.68,.28), smoothstep(.62, .95, g));
+  return mix(c, hot, smoothstep(.12, .85, g) * smoothstep(0., 1.3, stream)); }
+float border(vec2 d){ return min(1.22 * A / max(abs(d.x), 1e-3), (d.y > 0. ? .81 : 1.85) / max(abs(d.y), 1e-3)); }      // from the hole to where the sea and sky end
+float strandNear = 1.; vec3 strandHue; vec4 strand(vec2 s, vec2 r){
+  const float N = 84.; vec2 v = s - vec2(0., .55); 
+  float edge = 2.62 * hc.z, far_ = clamp(length(v) / border(v / max(length(v), 1e-4)), 0., 1.),
+    x0 = mix(1. - pow(clamp((length(v) - .11) / 2.4, 0., 1.), .62), 1. - far_ * far_, smoothstep(0., .30, noodle)), gone = x0 * .998 + flow * (.7 + 1.1 * r.x), x = fract(gone), round_ = floor(gone);
+  float id = round_ < .5 ? floor((atan(v.y, v.x) / 6.28318 + .5) * N) : floor(fract(r.x * 517.3 + r.y * 91.7 + round_ * .37) * N), h = hash(vec2(id, 3.7)), h2 = hash(vec2(id, 9.1));
+  float R = edge + (2.4 + 2.3 * fall.z) * pow(1. - x, 1.6 + .5 * fall.z), side = r.y * 2. - 1.;
+  float a = (id + .5 + (h - .5) * .7) / N * 6.28318 - 3.14159 + fall.w * log(1. + (R - edge) * 2.2) * noodle + (.05 + .03 * h) * sin(R * (4. + 3. * h2) + clock * 1.6 + h * 40.) * smoothstep(0., .5, R - edge);
+  float wide = 3.14159 / N * (R * .75 + .02) * mix(.45, 1.15, h2);
+  vec2 d = vec2(cos(a), sin(a)); float lit = sqrt(max(1. - side * side, 0.)) * .75 + .35 * side * (d.x > 0. ? 1. : -1.);
+  strandHue = mix(mix(vec3(.30,.50,1.), vec3(.66,.44,1.), smoothstep(.2, .6, h2)), vec3(.55,.86,1.), step(.78, h2)); 
+  vec2 g = d * R + vec2(-d.y, d.x) * side * wide; float lean = fall.z * (1. - exp(-.5 * (R - edge))), s_ = dot(g, fall.xy); strandNear = 1. / max(1. + (s_ > 0. ? .12 : .38) * s_ * sin(lean), .38);
+  g = (g + fall.xy * s_ * (cos(lean) - 1.)) * strandNear; strandNear = clamp(strandNear, .62, 1.7);
+  return vec4(hc.xy + g, clamp(lit * (.72 + .28 * sin(R * 9. + flow * 40. + h * 60.)), .06, 1.), x); }
+vec2 curve(float z){ return vec2(sin(clock * .43), cos(clock * .31)) * .034 * min(1., A * .8) * z / (1. + z * .14) * (1. - light); }   // the tunnel gently bends
+vec3 lightHue(float h, float w){                         // blue-white at first, warming to rose and gold as the way out comes near
+  vec3 a = h < .55 ? vec3(.80,.90,1.) : h < .82 ? vec3(.42,.60,1.) : vec3(.72,.50,1.), b = h < .5 ? vec3(1.,.93,.80) : h < .8 ? vec3(1.,.70,.52) : vec3(.95,.52,.72);
+  return mix(a, b, smoothstep(.15, .75, pow(light, .36) * 1.25 - .12 + (h - .5) * .35)); }
+// You arrive still moving: the new world rushes out of the horizon and slows into place
+vec2 land(vec2 s, float h, out float e, out float seen_){
+  float t = clamp(arrive * 1.25 - .25 * h, 0., 1.), k = 1. - pow(1. - t, 4.); e = 1. - smoothstep(0., .75, t); vec2 c = vec2(0., HORIZON); seen_ = 1. - smoothstep(.0, .6, 1. - k) * smoothstep(.55, 1., length((s - c) / vec2(A * 1.1, 1.25))); return c + (s - c) * mix(.42, 1., k); }
+float fbm(vec2 p){ float s = 0., a = .5; for (int i = 0; i < 5; i++) { s += a * noise(p); p = mat2(1.6,1.2,-1.2,1.6) * p + 3.1; a *= .5; } return s; }
+`;
+const SEA = `
+// The sea: seven rolling waves. ab.x runs across the screen, ab.y from the horizon to your feet.
+struct Water { vec3 p; vec2 slope; float crest; };
+Water water(vec2 ab){
+  float y = mix(HORIZON - .008, -1.3, pow(ab.y, 1.22)), Z = F / (HORIZON - y), X = ab.x * 1.22 * A * Z / F;
+  float gap = Z * Z * .0045;                            // far away, small waves melt together
+  Water w; w.p = vec3(X, 0., Z); w.slope = vec2(0.); w.crest = 0.;
+  float rough = clamp(storm + abs(wind) * .35, 0., 1.25), total = 0.;
+  for (int i = 0; i < 7; i++) {
+    float n = float(i), len = 8.6 * pow(.66, n), k = 6.28318 / len;
+    float a = 1.35 + sin(n * 2.4 + .6) * .75;
+    vec2 d = vec2(cos(a), sin(a));
+    float amp = len * mix(.0062, .0215, rough) * (n < 1. ? 1.15 : 1.) / (1. + pow(gap * 2.4 / len, 2.));
+    float ph = dot(vec2(X, Z), d) * k + clock * sqrt(9.8 * k) * .42 + n * 1.9, s = sin(ph), c = cos(ph);
+    w.p.y += amp * s; w.p.xz += d * c * amp * .85; w.slope += d * c * amp * k; w.crest += s * amp; total += amp;
+  }
+  w.crest /= total + 1e-4;
+  for (int i = 0; i < 12; i++) {                         // rings spreading from every touch
+    vec4 r = rings[i]; if (r.w <= 0.) continue;
+    float scale = .35 + r.y * .16, dist = length(vec2(X, Z) - r.xy) / scale, front = dist - r.z * 1.15;
+    float h = cos(front * 7.) * exp(-front * front * 4.5) * exp(-r.z * .75) / (1. + dist * .55) * r.w;
+    w.p.y += h * scale * .20; w.crest += h * 1.6; w.slope.y += h * .5;
+  }
+  if (swell.z > 0.) { float g = exp(-dot(vec2(X, Z) - swell.xy, vec2(X, Z) - swell.xy) / (swell.w * swell.w)); w.p.y += g * swell.z * swell.w * .75; w.crest += g * swell.z * .8; }
+  if (hole > 0.) { vec2 q = vec2(X - hc.x * 2.6, (Z - 5.5) * .8); float g = exp(-dot(q, q) * .16) * hole; w.p.y += g * .62; w.crest += g * .9; }  // the sea leans towards the hole
+  return w;
+}
+vec4 project(vec3 p){                                    // eye is one unit above the water
+  float eye = cam.w, Z = max(p.z, .25);
+  return vec4(F * p.x / Z / A, HORIZON - F * (eye - p.y) / Z, Z / (Z + 3.) * 2. - 1., 1.);
+}`;
+const DOT = `
+precision highp float; in vec4 ink; in float w; out vec4 o;
+void main(){ float m = max(w, 1.); float a = clamp(m * .5 + .5 - length(gl_PointCoord - .5) * (m + 1.5), 0., 1.) * min(1., w * w) * ink.a; if (a < .004) discard; o = vec4(ink.rgb, a); }`;
+const PUT = `
+out vec4 ink; out float w;
+void dot_(vec4 at, float size, vec3 c, float alpha){ w = size * px; gl_PointSize = max(w, 1.) + 1.5; gl_Position = size < .12 || alpha < .01 ? vec4(2.,2.,2.,1.) : vec4(look(at.xy / at.w), at.z / at.w, 1.); ink = vec4(c, alpha); }`;
+
+// Behind everything: the air itself
+const airV = `#version 300 es
+in vec4 v; out vec2 at_; void main(){ at_ = v.xy; gl_Position = vec4(v.xy, .9999, 1.); }`;
+const airF = COMMON + `in vec2 at_; uniform float tall; out vec4 o;
+// Far behind the strands: deep space, wound around the hole by the same pull, with its own small stars
+vec3 beyond(vec2 g, float l){
+  float edge = 2.62 * hc.z, lean = fall.z * .8 * (1. - exp(-.5 * max(l - edge, 0.))), s_ = dot(g, fall.xy), t_ = s_ / max(cos(lean) - (s_ > 0. ? .12 : .38) * sin(lean) * s_, .25), l0 = l;
+  g = (g - fall.xy * s_) * max(1. + (s_ > 0. ? .12 : .38) * sin(lean) * t_, .38) + fall.xy * t_; l = max(length(g), 1e-3);
+  float out_ = max(l - edge, 0.), L = log(max(l, 1e-3)), a = atan(g.y, g.x) - fall.w * log(1. + out_ * 2.2) * noodle;
+  vec2 d = vec2(cos(a), sin(a)), q = d * 1.5 + vec2(L * .42 + flow * .35, L * .30 - clock * .012);
+  float big = noise(q * 1.3 + 4.), thread = 1. - abs(2. * noise(d * 3.4 + vec2(L * .5 + flow * .5, 7. - L * .4) + big) - 1.);
+  float gas = smoothstep(.30, .85, big) * (.45 + .75 * thread * thread), hue_ = noise(q * .9 + 11.);
+  vec3 c = vec3(.010,.010,.030) + mix(vec3(.050,.085,.25), vec3(.15,.060,.24), smoothstep(.3, .7, hue_)) * gas * smoothstep(0., .9, out_ + .25);
+  c += vec3(.95,.45,.14) * .30 * exp(-out_ * 9.) + vec3(.42,.16,.30) * .16 * exp(-out_ * 3.2);      // only the nearest gas is lit by the ring
+  for (int i = 0; i < 2; i++) {                          // stars on a net that narrows towards the hole
+    float n = i == 0 ? 74. : 128., k = n / 6.28318; vec2 p = vec2(a * k, (L + flow * (i == 0 ? .30 : .16) + clock * .004) * k + float(i) * 40.), id = floor(p); id.x = mod(id.x, n);
+    float h = hash(id + 3.3), h2 = hash(id.yx + 17.1); vec2 o_ = fract(p) - .5 - (vec2(h2, hash(id + 41.)) - .5) * .6;
+    float away = length(o_) / k * l * tall, s = mix(.55, 1.5, h2 * h2 * h2);
+    c += mix(vec3(.62,.74,1.), vec3(1.,.86,.72), step(.72, h2)) * step(.60, h) * smoothstep(s + .7, s - .3, away) * (.30 + .55 * h2) * smoothstep(.05, .4, out_);
+  }
+  return c; }
+void main(){
+  vec2 uv = unlook(at_);
+  float h = clamp((uv.y - HORIZON) / (1. - HORIZON), 0., 1.);
+  vec3 c = mix(low, top, pow(h, .62));
+  float d = length((uv - body.xy) * vec2(A, 1.));
+  c = mix(c, low, .35 * exp(-h * 9.));                   // haze lying on the horizon
+  vec3 aura = mix(mix(low, bodyCol, .75), mix(low, cloud, .45), body.w);
+  c = mix(c, aura, clamp(body.z * (.62 * exp(-d * mix(5.2, 6.5, body.w)) + .20 * exp(-d * 1.5)) * (1. - storm * .9), 0., 1.));
+  c += vec3(.55,.66,.80) * flash * (.10 + .5 * exp(-length((uv - vec2(strike.x, .75)) * vec2(A, 1.)) * 1.7));
+  float e = length(uv * vec2(A, 1.) - hc.xy), deepIn = max(smoothstep(.0, .55, noodle), smoothstep(.1, 1.8, stream));
+  if (deepIn > 0. && tunnel < 1.) c = mix(c, beyond(uv * vec2(A, 1.) - hc.xy, e), deepIn);
+  c += vec3(.95,.36,.08) * fire * .30 * exp(-(uv.y - HORIZON) * 3.2) * (.75 + .25 * noise(vec2(uv.x * 3., clock * 1.7)));
+  c += vec3(1.,.55,.22) * hole * .22 * exp(-e * 5. / (1. + 6. * dive)) * (1. - tunnel) * (1. - deepIn);
+  c *= 1. - hole * smoothstep(1.02, .97, e / (hc.z * 2.6 * hole + 1e-3));
+  float R = hc.z * 2.62 * hole, in_ = e / max(R, 1e-3);     // inside the dark: the last light, lying along the curve of a ball
+  if (hole > 0. && in_ < 1.) { vec2 n = (uv * vec2(A, 1.) - hc.xy) / R; float rim = pow(in_, 7.);
+    c += hole * (1. - tunnel) * (vec3(.20,.065,.03) * rim * (.35 + .65 * smoothstep(.5, -1., n.x)) + vec3(.018,.012,.040) * smoothstep(.25, .95, in_)); }
+  if (tunnel > 0.) { float q = length(uv * vec2(A, 1.) - vec2(0., HORIZON) - curve(30.));
+    c = mix(c, vec3(.006,.009,.028) + mix(vec3(.10,.17,.46), vec3(.62,.34,.24), smoothstep(.1, .8, pow(light, .36))) * (.55 * exp(-q * 5.) + .16 * exp(-q * 1.5)) * warp, tunnel); }
+  o = vec4(c + (hash(gl_FragCoord.xy) - .5) / 200., 1.);
+}`;
+
+// The solid body of the water, so near waves hide far ones
+const bodyV = COMMON + SEA + `in vec4 v; out vec3 c; out float edge;
+void main(){ edge = v.y; Water w = water(v.xy); gl_Position = project(w.p);
+  float far = exp(-w.p.z * .055), face = clamp(w.slope.y * 1.2 + .5, 0., 1.);
+  c = mix(mix(low, deep, .62), deep * mix(.72, 1.25, face), far) + vec3(.22,.28,.34) * flash * (.15 + .5 * exp(-abs(gl_Position.x / gl_Position.w - strike.x) * A * 2.));
+  c *= 1. - .55 * fire;
+  gl_Position.xy = look(gl_Position.xy);
+}`;
+const bodyF = `#version 300 es
+precision highp float; uniform float solid; in vec3 c; in float edge; out vec4 o; void main(){ o = vec4(c, solid * clamp(edge / max(fwidth(edge), 1e-6), 0., 1.)); }`;
+
+// Dots on the water. The last part of them rise in a storm and fall again as rain.
+const seaV = COMMON + SEA + PUT + `in vec4 v; uniform float rain; uniform vec2 grid;
+// The shape of fire on one upright sheet: q.x along it, q.y from root (0) to tip (1)
+float flame(vec2 q, float n){
+  float t = clock * .95; q.x += n * 7.7;
+  q.x += (noise(vec2(q.x * 2.2, q.y * 2.4 - t * 1.5)) - .5) * .62 * q.y + (noise(vec2(q.x * 6., q.y * 5. - t * 2.8)) - .5) * .20 * q.y;
+  float top = -.06 + .62 * smoothstep(.10, .92, noise(vec2(q.x * 1.5, t * .42 + n))) + .46 * noise(vec2(q.x * 4.6, t * .9)) * (.5 + noise(vec2(q.x * 1.5, t * .42 + n)));
+  top = min(top, .80 + .1 * top);
+  float torn = (noise(vec2(q.x * 7., q.y * 4.5 - t * 3.2)) - .5) * .55 * q.y;
+  return clamp((top - q.y + torn) / .48, 0., 1.); }
+// Light circling the hole: bent on its way to us, so the far side arches over the top
+vec2 bent(float b, float z){
+  float q = sqrt(b*b + z*z), s = q + z, k = 1. + 1.47 / b;
+  return vec2(b - k * s / b, max(1. - (-1.47 / (b*b) * s / b + k / q - k * s / (b*b)), .05)); }
+vec3 orbit(float a, float b, float d){                  // returns screen offset and brightness
+  float r = 3. + pow(a, 1.35) * 7.6, w = b * 6.28318 + clock * 4.6 / pow(r, 1.5), tilt = 1.37 + .07 * sin(clock * .2), roll = -.20;
+  vec3 p = vec3(cos(w) * r, sin(w) * r * cos(tilt), sin(w) * r * sin(tilt));
+  p.xy = mat2(cos(roll), sin(roll), -sin(roll), cos(roll)) * p.xy;
+  float beta = max(length(p.xy), .3), want = beta; vec2 dir = p.xy / beta * sign(want);
+  float x = max(.5 * (want + sqrt(want*want + 4. * (p.z + sqrt(p.z*p.z + beta*beta)))), .3);
+  for (int i = 0; i < 5; i++) { vec2 f = bent(x, p.z); x = max(x - (f.x - want) / f.y, .3); }
+  float beam = pow(1. / (1. + .60 * inversesqrt(r) * cos(w) * sin(tilt)), 1.7);
+  if (d < .13) return vec3(vec2(cos(w), sin(w)) * 2.62 * (1.022 + .022 * a), 1.12 - .22 * cos(w));      // the ring of light: a true circle, a little brighter on the left
+  if (p.z > 0. && x < 2.6) beam = 0.;
+  return vec3(dir * x, beam); }
+void main(){
+  Water s = water(v.xy);
+  vec4 at = project(s.p); at.z -= .0025;
+  float Z = s.p.z, near = v.y, far = exp(-Z * .05);
+  float path = exp(-pow((at.x - body.x) * A / (.05 + (HORIZON - at.y) * .34), 2.)) * body.z * (1. - storm * .85);
+  float twinkle = noise(vec2(v.z * 91., clock * 1.7 + v.z * 40.));
+  float glint = path * smoothstep(.52, .86, twinkle + s.crest * .32);
+  float foam = smoothstep(.42, .95, s.crest + (v.z - .5) * .5) * smoothstep(.3, 1., storm + abs(wind) * .25);
+  float lit = .30 + .34 * smoothstep(-.7, .9, s.crest) + .10 * smoothstep(0., .5, s.slope.y);
+  lit += glint * .95 + foam * .5 + flash * (.10 + .55 * exp(-abs(at.x - strike.x) * A * 1.6)) * (.4 + .6 * smoothstep(-.2, .8, s.crest));
+  if (rain > .01 && Z < 11.) for (int i = 0; i < 2; i++) {   // rings where raindrops land
+    vec2 g = s.p.xz * (i == 0 ? 2.1 : 3.3) + float(i) * 7.3, c = floor(g); float h = hash(c + 3.7), t = fract(clock * (.9 + h * .5) + h * 9.);
+    vec2 o = vec2(hash(c + floor(clock * (.9 + h * .5) + h * 9.)), hash(c.yx + 9.1)) * .5 + .25;
+    float d = length(fract(g) - o);
+    lit += smoothstep(.07, .0, abs(d - t * .32)) * (1. - t) * .55 * rain;
+  }
+  vec3 c = mix(seaCol, bodyCol, clamp(glint * 1.2, 0., 1.)); c = mix(c, vec3(1.), clamp(foam * .55 + flash * .3, 0., 1.));
+  c = mix(mix(low, seaCol, .5), c, .35 + .65 * far);
+  float size = lit * mix(1.7, 4., near) * dens, alpha = mix(.55, 1., far);
+
+  if (v.w >= 0.) {                                      // this dot can become rain
+    float drop = floor(v.w), tail = fract(v.w) * 5.;    // five dots make one streak
+    float a = hash(vec2(drop, 1.3)), b = hash(vec2(drop, 7.7)), e = hash(vec2(drop, 4.1));
+    float up = smoothstep(0., 1., clamp(rain * 1.7 - e * .7, 0., 1.));
+    float z = 1.3 + 9. * b * b, speed = 5.5 + 2. * e, tall = 1.3 + z * .98;
+    float fall = fract(clock * speed / (tall + 2.) + a * 13.) * (tall + 1.) - tail * mix(.022, .040, b);
+    vec3 r = vec3((a * 2. - 1.) * 1.25 * A * z / F, tall - fall, z);
+    r.x += (r.y) * -(wind * .22 + storm * .10);
+    vec4 q = project(r); q.z = at.z * 0. + z / (z + 3.) * 2. - 1.02;
+    at = mix(at, q, up); size = mix(size, mix(2.2, 1.2, b) * (1. - tail * .15) * dens, up); alpha = mix(alpha, .8, up);
+    c = mix(c, mix(cloud, vec3(1.), .25 + flash * .5), up);
+  }
+
+  // --- fire: part of the sea stands up as flame
+  float row = floor(v.y * grid.y), col = floor((v.x + 1.) * .5 * grid.x - .5 * mod(row, 2.) + .5);
+  float k = fract(v.z * 57.31), k2 = fract(v.z * 913.7), k3 = fract(v.z * 131.9 + v.x * 17.3);
+  if (fire > 0. && v.w < 0.) {                           // dark water, with the fire mirrored and broken up by the waves
+    vec2 m = at.xy / at.w; float on = smoothstep(0., .5, fire), heat = 0.;
+    float sway = (noise(vec2(m.x * A * 5., m.y * 26. + clock * 1.3)) - .5) * .13 * (HORIZON - m.y) + s.slope.x * .10;
+    float n = -1., y0 = 0.;                              // which sheet of flame stands just behind this bit of water?
+    for (int i = 0; i < 4; i++) { float y = HORIZON - F * (cam.w + .07) * (1. + float(i) * 1.15) / 12.; if (m.y < y) { n = float(i); y0 = y; } }
+    if (n >= 0. && (v.w < -1.5 || near >= .8)) heat = flame(vec2((m.x * A + sway) / A * max(A, .85) * (2.6 - n * .35), (y0 - m.y) / (.80 + .1 * n)), n) * (.55 + .45 * smoothstep(1.2, 0., y0 - m.y));
+    float dash = smoothstep(.44, .80, noise(vec2(m.x * A * 13., m.y * 95. - clock * 1.4)) * .75 + noise(vec2(m.x * A * 31., m.y * 60. + clock)) * .25 + s.crest * .14), g = heat * dash * smoothstep(.1, .7, fire) * smoothstep(-1.25, -.35, m.y);
+    size = mix(size, size * .62 + g * mix(1.2, 2.3, near) * dens, on);
+    c = mix(c, mix(mix(deep, glowing(.30), .55 + .30 * smoothstep(-.2, .8, s.crest)), glowing(.24 + .46 * g), smoothstep(.02, .30, g)), on * .96);
+  }
+  float tier = floor(near * 5.), lines = floor(grid.y / 5.);
+  float left_ = 0.;
+  if (fire > 0. && v.w < 0. && tier < 4.) {
+    // four strips of water unfold into four sheets of flame, one behind another; the nearest water stays, and glows
+    float root = 12. / (1. + tier * 1.15), rise = (mod(row, lines) * 2. + mod(col, 2.)) / (lines * 2.);
+    float x = v.x * 1.22, wx = x * A * root / F, reach = pow(fire, 1.4) * 40.;
+    float lit_ = smoothstep(reach, reach * .55 - 1.5, length((vec2(wx, root) - origin) * vec2(1., .45)) + (noise(vec2(wx * .9, tier)) - .5) * 4.) * smoothstep(0., .45, fire);
+    float grow = smoothstep(0., .8, lit_), tall = (.74 + .17 * tier) * root / F;
+    vec4 f = project(vec3(wx - wind * .10 * tall * rise * rise, rise * tall - .22 + .30 * noise(vec2(x * A * 5., tier * 5. + clock * .3)), root));
+    float heat = flame(vec2(x * max(A, .85) * (2.6 - tier * .35), rise / max(grow, .02)), tier), up = smoothstep(.0, .30, clamp(grow * 1.3 - k2 * .3, 0., 1.));
+    if (v.w < -1.5) { left_ = up; up = 0.; }             // this one stays: the water under the flames
+    at = mix(at / at.w, f / f.w, up);
+    size = mix(size, smoothstep(.02, .60, heat) * smoothstep(-.05, .20, rise) * (3.5 + .25 * tier) * dens, up);
+    c = mix(c, glowing(clamp(.08 + .62 * pow(heat, .8) + .32 * pow(heat, 3.) * smoothstep(.75, .1, rise) - .38 * smoothstep(.16, .0, rise), 0., 1.)), up); alpha = mix(alpha, 1., up);
+  }
+  if (v.w < -1.5) size *= left_;
+  vec2 S = at.xy / at.w * vec2(A, 1.); float depth = at.z / at.w; vec2 base = vec2(v.x * 1.22 * A, mix(HORIZON - .008, -1.3, pow(v.y, 1.22)));
+
+  // --- sparks rise, and stay up as stars
+  if (v.w >= 0. && (fire > 0. || cosmic > 0.)) {
+    float h1 = hash(vec2(v.w * 3.1, v.z * 77.)), h2 = hash(vec2(v.z * 191., v.w)), h3 = hash(vec2(v.w * 1.7, v.z * 23.)), h4 = fract(v.z * 3571.3), h5 = fract(v.z * 1187.9);
+    float lit_ = smoothstep(0., 1., clamp(max(fire * 1.6, cosmic * 1.4) - h3 * .6, 0., 1.));
+    float life = fract(clock * (.05 + .07 * h2) + h4), zz = 1.6 + 10. * h3 * h3;
+    vec4 em = project(vec3((h1 * 2. - 1.) * 1.1 * A * zz / F + sin(clock * .8 + h2 * 40. + life * 8.) * .22 * life, life * (1.1 + zz * .74), zz));
+    vec2 E = em.xy / em.w * vec2(A, 1.); float heat = clamp(1.05 - life * .8, 0., 1.);
+    S = mix(S, E, lit_); size = mix(size, mix(1., 3.1, pow(h2, 4.)) * smoothstep(0., .05, life) * (1. - life * .45) * dens, lit_);
+    c = mix(c, glowing(heat), lit_); alpha = mix(alpha, 1., lit_); depth = mix(depth, .5, lit_);
+    float up = smoothstep(0., 1., clamp(cosmic * 1.8 - h2 * .8, 0., 1.));
+    vec2 T = vec2((h1 * 2. - 1.) * 1.2 * A, HORIZON + .015 + 1.26 * h3);
+    base = mix(base, T, step(.5, up));
+    if (hole > 0.) { vec2 q = T - hc.xy; float l = length(q); T = hc.xy + q / l * .5 * (l + sqrt(l * l + 4. * pow(hc.z * 3.4 * hole, 2.))); }   // starlight bends round the hole
+    float rare = pow(h2, 14.), blink = .7 + .3 * sin(clock * (1. + 3. * h1) + h2 * 60.);
+    S = mix(S, T, up); size = mix(size, (.55 + .8 * h5 * h5 + 2.7 * rare) * blink * dens, up);
+    c = mix(c, mix(mix(cloud, vec3(1.), .45), bodyCol, step(.55, h5)), up); alpha = mix(alpha, .55 + .45 * blink, up);
+  }
+
+  // --- the hole pulls light into a circling disc
+  float disc = 0.;
+  if (hole > 0. && (v.w >= 0. ? k3 < .55 : mod(col + 2. * row, 4.) < .5)) {
+    float e = smoothstep(0., 1., clamp(hole * 2.2 + dive * 6. - .25 - k2 * .55 - length(S - hc.xy) * .28, 0., 1.));
+    vec3 o = orbit(k3 < .55 && v.w >= 0. ? k3 / .55 : k, k2, fract(k2 * 71.7)); vec2 D = hc.xy + o.xy * hc.z;
+    float a = sin(e * 3.14159) * 1.5; vec2 m = mix(S, D, e) - hc.xy; S = hc.xy + mat2(cos(a), sin(a), -sin(a), cos(a)) * m;
+    float heat = clamp(1.12 - (v.w >= 0. ? k3 / .55 : k) * .62 + (o.z - 1.) * .35, 0., 1.);
+    size = mix(size, clamp(o.z, 0., 1.8) * mix(1.45, 2.7, dive) * dens, e); c = mix(c, glowing(heat), e); alpha = mix(alpha, min(1., o.z * 2.), e); depth = mix(depth, -.9, smoothstep(0., .1, e)); disc = e; if (e > .5) { vec2 d = vec2(cos(k * 6.28318), sin(k * 6.28318)); base = vec2(0., .55) + d * border(d) * sqrt(fract(k2 * 37.7)); }
+  }
+
+  if (hole > 0.) size *= mix(smoothstep(2.5, 2.8, length(S - hc.xy) / (hc.z * hole + 1e-3)), 1., step(.98, disc));
+
+  // --- falling in: every dot is drawn out along a strand
+  bool ring = disc > .5 && fract(k2 * 71.7) < .13;       // the ring of light stays whole, and opens around you
+  if (stream > 0. && disc < .98) { float q, g; vec2 F_ = funnel(S, k3, q, g); float m_ = 1. - disc; S = mix(S, F_, m_); alpha *= mix(1., q, m_); c = mix(c, hotter(c, g), m_); size *= 1. + m_ * (.35 * smoothstep(.2, .55, g) - .65 * smoothstep(.70, 1., g)); alpha = mix(alpha, .80 * q, m_ * smoothstep(.15, .5, g)); depth = mix(depth, -.94, m_ * step(.04, g)); }
+  if (noodle > 0. && !ring) {
+    vec4 n = strand(base, vec2(k2, k3)); float e = smoothstep(0., 1., clamp(noodle * 3.6 - .75 * length(base - vec2(0., .55)) - .10 * k2 - .45 * disc, 0., 1.));
+    S = mix(S, n.xy, e); size = mix(size, strandNear * mix(3.7, 1.8, n.w) * mix(.65, 1., n.z) * smoothstep(0., .04, n.w) * dens, e); size *= mix(1., smoothstep(2.35, 2.62, length(S - hc.xy) / hc.z), smoothstep(0., .1, e)); 
+    vec3 own = mix(mix(max(c, seaCol * .8), strandHue, .7), glowing(.42 + .5 * n.z), max(disc * smoothstep(.3, .85, n.w), smoothstep(.55, .98, n.w))); c = mix(c, own * (.20 + 1.2 * n.z), e); alpha = mix(alpha, 1., e); depth = mix(depth, -.92, smoothstep(0., .02, e));
+  }
+  // --- light speed: about sixty dots make one streak
+  if (tunnel > 0.) {
+    float N = grid.x * grid.y / 62., id = floor(fract(v.z * 611.3 + k * .37) * N), h = hash(vec2(id, 1.7)), h2 = hash(vec2(id, 5.3)), h3 = hash(vec2(id, 8.9)), h4 = hash(vec2(id, 2.9));
+    float turn = h * 6.28318 + clock * .10, wide = mix(.42, 1.9, h2), z = .16 + 11. * fract(h3 - run * (.75 + .5 * h4)), tail = k3;
+    float near_ = 1. / z, back = 1. / (z + .01 + warp * (1.5 + 5.5 * h4) * (.45 + .14 * z)), q = mix(near_, back, tail), zz = 1. / q;
+    S = vec2(0., HORIZON) + curve(zz) + vec2(cos(turn), sin(turn)) * wide * F * q;
+    float bright = (1. - .75 * tail * warp) * smoothstep(13., 4.5, zz);
+    size = mix(1.15, 3.7, clamp(q * .75, 0., 1.)) * mix(.75, 1.25, h4) * (1. - .55 * tail * warp) * dens; if (warp < 1.) size *= mix(tail < .08 ? 1. : 0., 1., smoothstep(.0, .12, warp));
+    c = mix(lightHue(h4, 0.), vec3(1.), .55 * (1. - tail) * (1. - tail)); alpha = bright * tunnel; depth = -.95;
+  }
+  if (arrive < 1.) { float e, q; S = land(S, k3, e, q); alpha *= q; c = mix(c, bodyCol, e); size = mix(size, 1.9 * dens, e * .7); depth = mix(depth, -.95, step(.02, e)); }
+  dot_(vec4(S / vec2(A, 1.), depth, 1.), size, c, alpha);
+}`;
+
+// Dots in the sky: haze, clouds, stars
+const skyV = COMMON + PUT + `in vec4 v; uniform float drift, night, gap;
+// Heaped clouds: big soft shapes, with rounded billows growing on them
+float heap(vec2 q){
+  float big = noise(q * .55 + 3.) * .55 + noise(q * 1.25) * .45, puffs = 0., a = .5; vec2 p = q * 2.1 + big;
+  for (int i = 0; i < 4; i++) { puffs += a * (1. - abs(2. * noise(p) - 1.)); p = mat2(1.6,1.2,-1.2,1.6) * p + 5.3; a *= .56; }
+  return big + (puffs - .60) * .46; }
+void main(){
+  vec2 edge = abs(look(v.xy)); if (stream <= 0. && dive <= 0. && arrive >= 1. && max(edge.x, edge.y) > 1.03) { gl_Position = vec4(2., 2., 2., 1.); gl_PointSize = 1.; ink = vec4(0.); w = 0.; return; }   // outside the view
+  vec2 p = v.xy, seen = p * vec2(A, 1.); float shadow = 1.;
+  if (hole > 0.) {                                       // look back along the bent path to where the light came from
+    vec2 g = seen - hc.xy; float l = length(g), R = hc.z * 3.4 * hole; shadow = smoothstep(hc.z * 2.62 * hole, hc.z * 2.9 * hole, l);
+    seen = hc.xy + g * (1. - R * R / max(l * l, 1e-4)); p = seen / vec2(A, 1.);
+  }
+  float h = v.y - HORIZON, r = hash(v.zw * 517.), r2 = hash(v.wz * 733.), d = length((p - body.xy) * vec2(A, 1.));
+  float glow = body.z * exp(-d * 2.4) * (1. - storm * .9), clear = 1. - cosmic;
+  float size = 0., cover = 0.; vec3 c = cloud;
+  if (clear > .01) {
+    float s = max(h, 0.) + .75; vec2 q = vec2(p.x * A / s * 2.0 - drift * 1.1 + 2.7, log(s) * 4.3);      // smaller and closer together towards the horizon
+    vec2 L = normalize(mix(vec2(0., 1.), (body.xy - p) * vec2(A, 1.) + vec2(0., .15), .65 * body.z * (1. - storm))); L.y = mix(L.y, -1., fire);
+    float need = mix(.60, .30, smoothstep(0., .85, storm)) - .06 * fire, f = heap(q), toward = heap(q + L * .24);
+    float thick = smoothstep(need, need + .20, f); cover = smoothstep(need - .02, need + .11, f) * smoothstep(-.005, .05, h);
+    float light = clamp(.66 + (f - toward) * 2.5 - thick * .30, 0., 1.);
+    light = mix(light, light * light * .8 * (.45 + .55 * smoothstep(0., .5, h)), storm);
+    light = clamp(light + glow * (1. - thick) * .8, 0., 1.);                                     // thin edges shine near the light
+    vec3 shade = mix(mix(top, low, .45), cloud, mix(.30, .13, max(night, storm)));
+    vec3 bright = mix(cloud * mix(1., .80, night), bodyCol, clamp(glow * 1.1, 0., .8));
+    c = mix(shade, bright, light);
+    size = cover * gap * mix(.80, 1.22, light) * mix(1., .35 + 1.1 * exp(-h * 1.7), fire);
+    // high, thin ice clouds, combed by the wind
+    vec2 w = vec2(p.x * A / (h + .55) - drift * .45, 1.6 / (h + .55)); w.y += w.x * .22; float comb = fbm(vec2(w.x * .9, w.y * 3.4) + noise(w * 1.3) * .9);
+    float ice = smoothstep(.50, .86, comb) * smoothstep(.06, .30, h) * (1. - storm) * (1. - fire) * (1. - cover) * mix(.75, .42, night);
+    size += ice * gap * .82; c = mix(mix(cloud, bodyCol, glow * .8), c, smoothstep(0., .3, cover));
+    size += (1. - cover) * gap * (.10 * exp(-h * 6.) + .34 * glow * glow);                        // glowing air
+  }
+  float zap = flash * exp(-length((p - vec2(strike.x, .8)) * vec2(A, 1.)) * 1.8) * (.30 + cover * .9);
+  size = mix(size, gap * 1.3, clamp(zap, 0., 1.)); c = mix(c, vec3(.92,.96,1.), clamp(zap * 1.2, 0., 1.));
+  vec2 at = v.xy; float dark = max(night, cosmic), alpha = 1.;
+  if (dark > .01) {                                      // stars of many sizes and colours, and a river of far-off ones
+    vec2 n = seen * 1.5 + vec2(-drift * .12, 0.); float band = dot(seen - vec2(0., .60), normalize(vec2(-.36, 1.)));
+    float dust = fbm(n * vec2(3.0, 4.2) + fbm(n * 4.1) * .8), veil = exp(-band * band * 9.) * (.28 + .80 * smoothstep(.28, .74, dust)) + .035;
+    float rift = smoothstep(.0, .13, abs(band + (fbm(n * 2.6 + 8.) - .47) * .5)), open = (1. - cover) * smoothstep(.0, .22, h) * dark;
+    vec3 hue = mix(mix(vec3(.30,.38,.95), vec3(.86,.42,.86), smoothstep(.35, .65, fbm(n * .9 + 20.))), vec3(1.,.82,.66), smoothstep(.72, 1.15, veil));
+    float river = veil * mix(.25, 1., rift) * mix(1.1, 4.4, pow(r2, 2.4)) * mix(.55, 1., cosmic) * (1. - .8 * glow);
+    hue = mix(mix(hue, cloud, .55), hue, cosmic);
+    float star = step(.93 - .05 * veil, r), rank = pow(r2, 7.), blink = .72 + .28 * sin(clock * (1.2 + 3. * v.z) + v.w * 60.);
+    vec3 heat = r2 < .5 ? vec3(.72,.83,1.) : v.z < .3 ? vec3(1.,.83,.62) : vec3(1.,.98,.93);
+    float shine = star * (.75 + 3.0 * rank) * blink * (1. - .85 * smoothstep(.25, .8, glow));
+    size = mix(size, max(river * (1. - star), shine), open); c = mix(c, mix(hue, heat, star), open);
+    at += star * open * (vec2(hash(v.zw * 91.), hash(v.wz * 57.)) - .5) * gap * 1.6 * vec2(.0022 / A, .0022);   // off the grid
+  }
+  size *= shadow;
+  float e = 0., front = 0.;
+  if (stream > 0.) { float q, g; at = flowIn(at * vec2(A, 1.), v.z, q, g) / vec2(A, 1.); alpha *= q; c = hotter(c, g); size *= 1. - .6 * smoothstep(.75, 1., g); front = step(.04, g); }
+  if (noodle > 0.) {
+    vec2 rest = v.xy * vec2(A, 1.); vec4 n = strand(rest, vec2(v.z, v.w)); e = smoothstep(0., 1., clamp(noodle * 3.6 - .75 * length(rest - vec2(0., .55)) - .10 * v.z, 0., 1.));
+    at = mix(at, n.xy / vec2(A, 1.), e); size = mix(size, strandNear * mix(3.7, 1.8, n.w) * mix(.65, 1., n.z) * smoothstep(0., .04, n.w), e); size *= mix(1., smoothstep(2.35, 2.62, length(at * vec2(A, 1.) - hc.xy) / hc.z), smoothstep(0., .1, e)); front = e;
+    c = mix(c, mix(mix(cloud, strandHue, .75), glowing(.42 + .5 * n.z), smoothstep(.55, .98, n.w)) * (.20 + 1.2 * n.z), e);
+  }
+  if (tunnel > 0.) {                                     // the wall of the tunnel: threads of glowing gas, racing past
+    float f = fract(v.w - run * .9), z = .45 + 13. * f * f, turn = v.z * 6.28318, far_ = z + run * 15.; turn += .10 * clock;
+    vec2 d = vec2(cos(turn), sin(turn)), n = d * 2.3 + vec2(far_ * .13, -far_ * .09);
+    float thread = 1. - abs(2. * noise(n + noise(n * 2.3) * .7) - 1.), veil = pow(thread, 5.) + .5 * pow(1. - abs(2. * noise(n * 2.1 + 9.) - 1.), 9.);
+    at = (vec2(0., HORIZON) + curve(z) + d * 1.75 * F / z) / vec2(A, 1.); front = 1.;
+    size = veil * mix(4.2, 1.5, f) * smoothstep(0., .5, warp) * smoothstep(1., .6, f); c = lightHue(.55 + .45 * noise(n * .7 + 4.), 0.) * mix(.8, .5, f); alpha = .95 * tunnel;
+  }
+  if (arrive < 1.) { float q; at = land(at * vec2(A, 1.), v.z, e, q) / vec2(A, 1.); alpha *= q; c = mix(c, bodyCol, e * .8); front = step(.02, e); }
+  dot_(vec4(at, front > .001 ? -.94 : .999, 1.), size * dens, c, alpha);
+}`;
+
+// The light at the end of the tunnel: it grows until you are inside it, then clears
+const veilF = COMMON + `in vec2 at_; uniform float before; out vec4 o;
+void main(){
+  float d = length(at_ * vec2(A, 1.) - vec2(0., HORIZON) - curve(30.) * before), a;
+  if (before > .5) { float R = .05 + 1.5 * light; a = clamp((1. + .3 * light) * exp(-pow(d / R, 1.15)) * smoothstep(0., .06, light) + smoothstep(.52, .83, light), 0., 1.); }
+  else a = light * mix(1., .35 + .65 * exp(-d * 1.3), 1. - light);
+  o = vec4(mix(vec3(1.,.66,.42), vec3(1.,.945,.85), smoothstep(.1, .9, before > .5 ? a : a * 1.05)), a);
+}`;
+
+// Inside the dark: thin rings of light that circled many times, and red memories of everything that has fallen in
+const innerV = COMMON + PUT + `in vec4 v; uniform float tall, still;
+void main(){
+  float R = hc.z * 2.62 * hole, show = smoothstep(.45, 1., hole) * (1. - tunnel), pxR = R * tall; vec2 q; float size, light_; vec3 c;
+  if (v.w >= 10.) {                                      // a ring. Each one is finer, fainter and deeper than the last
+    float n = v.w - 10., a = v.x * 6.28318 + clock * (.22 - .03 * n) * still, deep_ = n + 1.;
+    float r = .945 - .078 * n - .006 * n * n + (v.y - .5) * .006 + .0035 * sin(a * 3. + clock * .7 + n * 2.);
+    q = vec2(cos(a), sin(a)) * r + vec2(sin(clock * .21), cos(clock * .17)) * .012 * deep_;       // deeper rings shift against the others
+    float side = .5 - .5 * cos(a - 2.75), wave = .72 + .28 * sin(a * 2. - clock * 1.1 + n * 1.7);  // light coming towards you is brighter
+    light_ = pow(.60, n) * mix(1., .20, side) * wave * (.65 + .35 * v.z); size = clamp(pxR * .0105, .8, 2.6) * mix(1., .7, n / 4.);
+    c = mix(vec3(1.,.80,.50), vec3(.86,.24,.10), clamp(n / 4. + side * .35, 0., 1.));
+  } else {                                               // a memory: it slides in from the edge, slows, reddens, and is drawn out into threads
+    float who = floor(v.w), rnd = fract(v.w), other = hash(vec2(rnd * 97., v.x * 31. + v.y * 17.)), life = clock * .055 * still + who / 4., age = fract(life), turnNo = floor(life);
+    float echo = rnd < .42 ? 0. : pow((rnd - .42) / .58, 1.5), pull = smoothstep(.32, .66, age);      // light it gave off earlier still hangs behind it
+    float a = who * 2.7 + turnNo * 2.1 + age * 1.5, away = mix(.56, .20, smoothstep(0., .7, age));
+    vec2 p = vec2(cos(a), sin(a)) * away + v.xy * .40;
+    p += (vec2(noise(p * 5. + clock * .25), noise(p.yx * 5. - clock * .22)) - .5) * (.03 + .10 * echo);
+    p *= 1. + echo * .22 - pull * (.10 + .70 * other); a = -echo * .85 + pull * other * 1.3; p = mat2(cos(a), sin(a), -sin(a), cos(a)) * p;
+    float l = length(p); q = l > 1e-4 ? p / l * .93 * sin(min(l, 1.) * 1.5708) : p;                  // wrapped around the ball
+    light_ = smoothstep(0., .14, age) * (1. - smoothstep(.40, .66, age)) * (.75 + .25 * sin(clock * 1.7 + other * 40.)) * v.z * smoothstep(1., .72, l) * mix(1., .36, sqrt(echo)) * (echo > 0. ? 1. - echo : 1.);
+    light_ *= smoothstep(34., 80., pxR); size = clamp(pxR * .0098, 1., 2.5) * mix(1., .8, echo);
+    c = mix(mix(vec3(1.,.64,.36), vec3(1.,.27,.13), smoothstep(.04, .36, age)), vec3(.72,.10,.11), max(pull, echo * .8));
+  }
+  dot_(vec4((hc.xy + q * R) / vec2(A, 1.), -.93, 1.), size * dens, c, light_ * show);
+}`;
+
+// The sun sets, and the same dots rise as the moon
+const discV = COMMON + PUT + `in vec4 v; uniform float discN, reach;
+void main(){
+  float n = float(gl_VertexID), a = n * 2.399963, rad = sqrt(n / discN);
+  vec2 m = vec2(cos(a), sin(a)) * rad;
+  float R = reach * mix(mix(1.10, .74, smoothstep(.15, .7, body.y - HORIZON)), .86, body.w), sea = 0.;
+  sea += smoothstep(.42, .14, length(m - vec2(-.32, .34))) + smoothstep(.34, .10, length(m - vec2(.14, .22)));
+  sea += smoothstep(.29, .07, length(m - vec2(-.48, -.12))) + smoothstep(.20, .05, length(m - vec2(.51, .41)));
+  float tone = 1. - body.w * .5 * min(sea, 1.);
+  vec2 p = m * R; float y = body.y + p.y, low_ = smoothstep(.13, .0, y - HORIZON);
+  p.x += low_ * .010 * sin(y * 150. + clock * 2.2);     // thick air near the horizon bends the light
+  if (body.w < .5) p *= 1. + .004 * sin(clock * 1.5 + rad * 9.);
+  float hide = 1. - smoothstep(.25, .75, storm);
+  dot_(vec4(body.x + p.x / A, y, .998, 1.), tone * 2.15 * hide, bodyCol, hide);
+}`;
+
+// Lightning: a branching line of dots that falls apart into sparks
+const boltV = COMMON + PUT + `in vec4 v; uniform float age;
+void main(){
+  float on = step(v.z, age * 9.), left = max(age - .22, 0.), r = hash(v.xy * 311.), life = exp(-age * mix(1.6, 4.5, r));
+  vec2 p = v.xy + vec2((r - .5) * .10 + wind * .03, -.16 * r) * left * left * 1.6;
+  float heat = exp(-age * 5.);
+  dot_(vec4(p.x, p.y, .5, 1.), v.w * (1.1 + 2.6 * heat) * life * on, mix(vec3(.62,.76,1.), vec3(1.), heat), min(1., life * 1.6));
+}`;
+
+// Visitors: birds, a whale, a falling star, a lighthouse. Placed one dot at a time in script.
+const guestV = COMMON + PUT + `in vec4 v; uniform vec3 toneA, toneB; uniform float fade;
+void main(){ dot_(vec4(v.xyz, 1.), abs(v.w) * dens, v.w < 0. ? toneB : toneA, fade); }`;
+
+// ---------- Setting up ----------
+function program(vs, fs) {
+  const p = gl.createProgram();
+  for (const [t, s] of [[gl.VERTEX_SHADER, vs], [gl.FRAGMENT_SHADER, fs]]) {
+    const o = gl.createShader(t); gl.shaderSource(o, s); gl.compileShader(o);
+    if (!gl.getShaderParameter(o, gl.COMPILE_STATUS)) throw Error(gl.getShaderInfoLog(o));
+    gl.attachShader(p, o);
+  }
+  gl.bindAttribLocation(p, 0, 'v'); gl.linkProgram(p);
+  if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw Error(gl.getProgramInfoLog(p));
+  const u = {}; for (let i = 0; i < gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS); i++) { const n = gl.getActiveUniform(p, i).name; u[n.replace('[0]', '')] = gl.getUniformLocation(p, n); }
+  return {p, u};
+}
+let skyGap = 3.4, grid = [1, 1], P, buf, W, H, A, px, count = {}, share = 1, soft = 1;
+const MX = 170, MY = 150, DISC = 9000, reachOf = () => A < 1 ? .105 : .135;
+function setup() {
+  const D = '#version 300 es' + DOT;
+  P = {air: program(airV, airF), solid: program(bodyV, bodyF), sea: program(seaV, D), sky: program(skyV, D), disc: program(discV, D), bolt: program(boltV, D), inner: program(innerV, D), veil: program(airV, veilF), guest: program(guestV, D)};
+  buf = {}; for (const k of ['quad', 'mesh', 'index', 'sea', 'sky', 'disc', 'bolt', 'guest', 'floor', 'inner']) buf[k] = gl.createBuffer();
+  gl.bindVertexArray(gl.createVertexArray()); gl.enableVertexAttribArray(0);
+  fill('quad', new Float32Array([-1,-1,0,0, 1,-1,0,0, -1,1,0,0, 1,1,0,0])); fill('disc', new Float32Array(DISC * 4));
+  const m = [], ix = [];
+  for (let j = 0; j <= MY; j++) for (let i = 0; i <= MX; i++) {
+    m.push(i / MX * 2 - 1, j / MY, 0, 0);
+    if (i < MX && j < MY) { const a = j * (MX + 1) + i, b = a + MX + 1; ix.push(a, b, a + 1, a + 1, b, b + 1); }
+  }
+  fill('mesh', new Float32Array(m)); count.mesh = ix.length;
+  gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, buf.index); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint16Array(ix), gl.STATIC_DRAW);
+  const inner = remembered(); count.inner = inner.length / 4; fill('inner', new Float32Array(inner));
+  gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); gl.depthFunc(gl.LEQUAL);
+}
+function fill(k, data, how) { gl.bindBuffer(gl.ARRAY_BUFFER, buf[k]); gl.bufferData(gl.ARRAY_BUFFER, data, how || gl.STATIC_DRAW); }
+function shuffled(list) {                       // random order, so a slow device can simply draw fewer
+  const n = list.length / 4, out = new Float32Array(list);
+  for (let i = n - 1; i > 0; i--) { const j = Math.random() * (i + 1) | 0; for (let c = 0; c < 4; c++) { const t = out[i * 4 + c]; out[i * 4 + c] = out[j * 4 + c]; out[j * 4 + c] = t; } }
+  return out;
+}
+function resize() {
+  if (!gl) return;
+  px = Math.max(1, clamp(devicePixelRatio || 1, 1.5, 2.5) * soft);
+  W = cv.width = Math.round(innerWidth * px); H = cv.height = Math.round(innerHeight * px); A = W / H;
+  const area = innerWidth * innerHeight;
+  // sea: rows and columns evenly spaced on screen
+  let gap = Math.max(2.35, Math.sqrt(area * .72 / 150000)), cols = Math.round(innerWidth * 1.22 / gap), rows = Math.round(innerHeight * .69 / gap), s = [];
+  let n = 0; grid = [cols, rows];
+  for (let j = 0; j < rows; j++) for (let i = 0; i < cols; i++) {
+    const rain = (i + 3 * j) % 7 === 0 ? (n / 5 | 0) + (n++ % 5) / 5 + .02 : -1;
+    s.push((i + (j % 2) / 2) / cols * 2 - 1, (j + .5) / rows, Math.random(), rain);
+  }
+  count.sea = s.length / 4; fill('sea', shuffled(s));
+  const under = []; for (let i = 0; i < s.length; i += 4) if (s[i + 1] < .8 && s[i + 3] < 0) under.push(s[i], s[i + 1], s[i + 2], -2);
+  count.floor = under.length / 4; fill('floor', shuffled(under));
+  gap = skyGap = Math.max(3.3, Math.sqrt(area * .47 / 80000)); cols = Math.ceil(innerWidth * 1.22 / gap) + 1; rows = Math.ceil(innerHeight * .64 / gap * 1.155) + 1; s = [];
+  for (let j = 0; j < rows; j++) for (let i = 0; i < cols; i++) s.push(((i + (j % 2) / 2) * gap) / innerWidth * 2 - 1.22, .08 + (j + .3) * gap / 1.155 / innerHeight * 2, Math.random(), Math.random());
+  count.sky = s.length / 4; fill('sky', shuffled(s));
+  draw();
+}
+
+// ---------- The world, moment by moment ----------
+const hour = new Date().getHours();
+const S = {u: hour >= 5 && hour < 8 ? .005 : hour >= 8 && hour < 17 ? .09 : hour >= 17 && hour < 20 ? .215 : .31,
+  pull: 0, hx: 0, hy: .55, fx: 0, fz: 5,
+  clock: 0, stir: 0, wind: .15, gust: 0, drift: 3, storm: 0, rain: 0, flash: 0, bolt: 9, next: 2, strike: [0, 0], glide: null, hold: 0, blow: .3, flow: 0, run: 0, cam: [0, 0, 0, 1.16], raw: [0, 0, 0, 0], speed: [0, 0, 0, 0]};
+const rings = Array.from({length: 12}, () => [0, 1, 99, 0]); let ringNo = 0;
+const swell = [0, 3, 0, 1];
+let playing = !calm, boltDots = 0;
+function ring(x, z, power) { rings[ringNo = (ringNo + 1) % 12] = [x, z, 0, power]; }
+
+function lightning(x) {                         // a jagged path that keeps splitting
+  const out = [], endY = .08 - .10 - Math.random() * .16;
+  const walk = (x0, y0, x1, y1, size, t0, t1, depth) => {
+    let pts = [[x0, y0], [x1, y1]];
+    for (let g = 0, amp = Math.hypot((x1 - x0) * A, y1 - y0) * .20; g < 6; g++, amp *= .52) {
+      const next = [pts[0]];
+      for (let i = 1; i < pts.length; i++) { const a = pts[i - 1], b = pts[i]; next.push([(a[0] + b[0]) / 2 + (Math.random() - .5) * amp * 2 / A, (a[1] + b[1]) / 2 + (Math.random() - .5) * amp * .5], b); }
+      pts = next;
+    }
+    pts.forEach((p, i) => {
+      if (!i) return; const a = pts[i - 1], n = Math.ceil(Math.hypot((p[0] - a[0]) * A, p[1] - a[1]) / .0045);
+      for (let k = 0; k < n; k++) { const f = k / n; out.push(mix(a[0], p[0], f) + (Math.random() - .5) * .002, mix(a[1], p[1], f), mix(t0, t1, (i + f) / pts.length), size * (.75 + Math.random() * .5)); }
+      if (depth < 3 && Math.random() < [.10, .06, .03][depth]) {
+        const left = 1 - i / pts.length, dx = (Math.random() - .5) * .55 * (left + .25) / A, dy = -(.10 + Math.random() * .32) * (left + .2), t = mix(t0, t1, i / pts.length);
+        walk(p[0], p[1], p[0] + dx, p[1] + dy, size * .6, t, Math.min(1, t + .3), depth + 1);
+      }
+    });
+  };
+  const from = x + (Math.random() - .5) * .5 / A;
+  walk(from, 1.38, x, endY, 1.5, 0, .85, 0);
+  fill('bolt', new Float32Array(out), gl.DYNAMIC_DRAW); boltDots = out.length / 4;
+  S.bolt = 0; S.strike = [x, endY]; sound.thunder(x);
+  const z = 1.4 * 1.12 / (.08 - endY); ring(x * A * z / 1.4, z, 2.2);
+  if (S.u < .54) { S.fx = x * A * z / 1.4; S.fz = z; }
+}
+
+// ---------- Rare visitors ----------
+const rand = (a, b) => a + Math.random() * (b - a), noiseAt = i => { const v = Math.sin(i * 127.1 + 3.7) * 43758.5453; return v - Math.floor(v); };
+// Gusts never repeat: slow swells of wind with quicker ones riding on top
+const wander = x => { const i = Math.floor(x), f = x - i; return mix(noiseAt(i), noiseAt(i + 1), f * f * (3 - 2 * f)); };
+const gusts = (t, seed) => smooth(.22, .80, wander(t * .21 + seed) * .55 + wander(t * .62 + seed * 3 + 40) * .30 + wander(t * 1.9 + seed * 5 + 90) * .15);
+let guests = [], drops = [], plan = [], tower = {on: true, x: .62}, flown = -1e9;      // when birds last came: one flight a journey, however often you jump back
+const WHEN = {birds: [[.04, .17]], whale: [[.045, .20], [.30, .37]], star: [[.31, .375], [.70, .80]]};
+function expect(from, sure) {                   // decide who comes by during the rest of this journey
+  plan = [];
+  const add = (kind, chance) => { if (!sure && Math.random() > chance) return;
+    const open = WHEN[kind].map(([a, b]) => [Math.max(a, from + .012), b]).filter(([a, b]) => b > a); if (!open.length) return;
+    const w = open[Math.random() * open.length | 0]; plan.push({kind, u: rand(w[0], w[1])}); };
+  add('birds', 1); add('whale', .55); add('star', .9); add('star', .8); add('star', .5);
+  tower = {on: sure || Math.random() < .6, x: Math.random() < .5 ? -.62 : .62};
+}
+function arrive(kind) {
+  const way = Math.random() < .5 ? -1 : 1;
+  if (kind === 'birds') {
+    const flock = Array.from({length: A < 1 ? 4 : 5}, (_, i) => { const row = Math.ceil(i / 2);
+      return {row, side: i % 2 ? 1 : -1, beat: rand(0, 6.3) , pace: rand(5.4, 6.6), size: rand(.88, 1.12), seed: rand(0, 90)}; });
+    const wide = Math.min(12, A * 13), high = rand(5.2, 6.6);
+    guests.push({kind, t: 0, life: 27, way, flock, path: [[-way * wide, 2.3, 30], [-way * A * 1.2, high, 11], [way * (A * 4 + 9.5), rand(3.3, 4.2), 4.6]]}); sound.gulls();
+  }
+  if (kind === 'whale') { const z = A < 1 ? 11 : 7.2; guests.push({kind, t: 0, life: 9, way, z, x: rand(-.32, .32) * A * z / 1.4, out: false, back: false}); sound.whale(); }
+  if (kind === 'star') { guests.push({kind, t: 0, life: 1.7, way, x: rand(.1, .8) * -way, y: rand(.62, .95), dip: rand(.18, .42), long: rand(.7, 1.1)}); sound.star(); }
+}
+// A seabird, built once from dots. Wings are [along the span, forward, light]; the body is [along, across].
+const lead = u => u < .42 ? .07 + .26 * u : .18 - .50 * (u - .42) ** 1.25, chord = u => .235 * (1 - .30 * u) * Math.sqrt(Math.max(0, 1 - u ** 5)) * (1 - .45 * smooth(.42, 1, u));
+const BODY = [[-.24, .012], [-.14, .040], [0, .066], [.10, .058], [.165, .036], [.205, .043], [.245, .034], [.262, .012], [.31, .003]];
+const thick = v => { let i = 1; while (i < BODY.length - 1 && BODY[i][0] < v) i++; const a = BODY[i - 1], b = BODY[i]; return mix(a[1], b[1], smooth(a[0], b[0], v)); };
+const bird = (() => {
+  const wing = [], body = [], tail = [], gap = .0265;
+  for (let i = 1; i * gap <= 1; i++) { const u = i * gap, c = chord(u), n = Math.max(1, Math.round(c / gap));
+    for (let j = 0; j <= n; j++) { const v = j / n, notch = v === 1 && i % 2 ? -.018 : 0;    // the back edge is feathered
+      const quill = v > .45 ? (i % 2 ? 1 : .55) : 1; wing.push([u, lead(u) - v * c - notch, u > .80 ? .06 : (1 - .35 * v) * quill * (1 - .4 * smooth(.6, .8, u))]); } }
+  for (let v = -.24; v <= .31; v += gap * .8) { const w = thick(v), n = Math.max(1, Math.round(w * 2 / gap / .8)); for (let j = 0; j <= n; j++) body.push([v, n === 1 && w < .008 ? 0 : (j / n * 2 - 1) * w]); }
+  for (let i = 0; i <= 5; i++) for (let j = -3; j <= 3; j++) tail.push([-.20 - i * gap - (Math.abs(j) % 2) * .008, j / 3 * (.022 + i * .013)]);
+  return {wing, body, tail, gap};
+})();
+const dot3 = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+const unit = a => { const l = Math.hypot(...a) || 1; return [a[0] / l, a[1] / l, a[2] / l]; };
+const along = (p, q) => [0, 1, 2].map(i => (1 - q) ** 2 * p[0][i] + 2 * q * (1 - q) * p[1][i] + q * q * p[2][i]);
+function flyBird(dots, g, b, sun) {
+  const q = g.t / g.life * 1.12 - .01, c = S.clock * .5 + b.seed; if (q < -.2) return;
+  const p = along(g.path, q), ahead = along(g.path, q + .01), roam = b.row ? 1 : .4;
+  let f = unit([ahead[0] - p[0], ahead[1] - p[1], ahead[2] - p[2]]);
+  // flap for a while, then glide
+  const work = .22 + .78 * smooth(.36, .60, wander(c * .55)), turn = g.t * b.pace + b.beat, up = Math.sin(turn);
+  const P = [0, 1, 2].map(i => p[i] + [b.side * b.row * 1.22, (b.row % 2 ? .34 : -.30) * b.side + b.row * .13, b.row * .42][i] + (i === 1 ? .16 * Math.sin(b.seed) - up * work * .035 : 0) + (wander(c * .8 + i * 31) - .5) * .42 * roam);
+  if (P[2] < 1.6) return;
+  f = unit([f[0], f[1] + (wander(c * .6 + 7) - .5) * .30, f[2]]);
+  const bank = -g.way * .20 + (wander(c * .7 + 60) - .5) * .9 - clamp(S.gust, -1, 1) * .3, side = unit([f[2], 0, -f[0]]), top = unit(cross(f, side));
+  const R = side.map((v, i) => v * Math.cos(bank) + top[i] * Math.sin(bank)), U = top.map((v, i) => v * Math.cos(bank) - side[i] * Math.sin(bank));
+  const L = .74 * b.size, eye = S.cam[3], unitPx = 1.4 / P[2] * innerHeight / 2 * bird.gap * L, base = Math.max(1.1, unitPx * 1.55), shine = Math.max(.9, unitPx * 1.22), view = unit([P[0], P[1] - eye, P[2]]);
+  const put = (x, y, z, light) => { const X = P[0] + (R[0] * x + U[0] * y + f[0] * z) * L, Y = P[1] + (R[1] * x + U[1] * y + f[1] * z) * L, Z = P[2] + (R[2] * x + U[2] * y + f[2] * z) * L;
+    const sx = 1.4 * X / Z / A, sy = .08 + 1.4 * (Y - eye) / Z; dots.push(sx, sy, .99, -base); if (light > .12) lights.push(sx, sy, .989, shine * Math.min(1, light)); };
+  let lights = []; const flush = () => { for (const v of lights) dots.push(v); lights = []; };
+  const wingOf = k => {
+    const a1 = .16 + .62 * up * work, a2 = a1 - .20 + .66 * Math.sin(turn - 1.05) * work, fold = .30 * Math.max(0, Math.cos(turn)) * work;      // the hand of the wing follows the arm a moment later
+    const facing = a => { const n = [0, 1, 2].map(i => U[i] * Math.cos(a) - R[i] * k * Math.sin(a)), over = dot3(n, view) < 0, lit = Math.abs(dot3(n, sun)) * (over === dot3(n, sun) > 0 ? 1 : .35); return (over ? .52 : .34) + .62 * lit; };
+    const l1 = facing(a1), l2 = facing(a2), x1 = .42 * Math.cos(a1), y1 = .42 * Math.sin(a1);
+    for (const [u, z, l] of bird.wing) { const out = u - .42; if (out < 0) put(k * (.03 + u * Math.cos(a1)), u * Math.sin(a1), z, l * l1);
+      else put(k * (.03 + x1 + out * Math.cos(a2) * (1 - fold * .5)), y1 + out * Math.sin(a2), z - out * fold, l * mix(l1, l2, smooth(0, .12, out))); }
+    flush();
+  };
+  const nearSide = dot3(R, view) < 0 ? 1 : -1; wingOf(-nearSide);
+  const w = unit(cross(f, view)), wx = dot3(w, R), wy = dot3(w, U), flip = w[1] < 0 ? -1 : 1;
+  for (const [v, h] of bird.tail) put(h, .004, v, .62); flush();
+  for (const [v, h] of bird.body) put(wx * h * flip, wy * h * flip, v, v > .262 ? 0 : .62 + .5 * h / .066); flush();
+  wingOf(nearSide);
+}
+// What the hole remembers. Each shape is a cloud of dots about one unit wide: [x, y, light, who + a random part]
+function remembered() {
+  const out = [], put = (who, x, y, l = 1) => out.push(x, y, l, who + Math.random() * .98), jig = n => (Math.random() - .5) * n;
+  drawWhale(whalePose(4.0, 1, 0, 1000), 4.0, .058, unit([.1, .35, -.9]), 1, (p, l, z) => { if (l > .15) put(0, p[0] / 1.75, (p[1] - .86) / 1.75, Math.min(1.15, .60 + .7 * l * z)); });
+  for (const [bx, by, size, tilt] of [[-.45, .22, .62, .5], [.28, .38, .46, .35], [.22, -.30, .74, .42]]) {
+    const at = (x, y, l) => put(1, bx + (x * Math.cos(tilt) - y * Math.sin(tilt)) * size, by + (x * Math.sin(tilt) + y * Math.cos(tilt)) * size, l);
+    for (const [u, z, l] of bird.wing) for (const k of [-1, 1]) at(k * (.03 + u * .8), z * 1.2, .35 + .6 * l); for (const [z, x] of bird.body) at(x, z, 1); for (const [z, x] of bird.tail) at(x, z, .7);
+  }
+  for (let y = -.62; y < .50; y += .026) { const w = .125 - .055 * (y + .62) / 1.12, band = Math.floor((y + .62) * 5) % 2; for (let x = -w; x <= w; x += .024) put(2, x, y, band ? .35 : 1); }      // the lighthouse, still turning its lamp
+  for (let i = 0; i < 150; i++) { const x = jig(1.1), h = .16 * (1 - (x / .56) ** 2); put(2, x, -.62 - Math.random() * h, .55); }
+  for (let i = 0; i < 90; i++) { const a = Math.random() * 6.3, d = Math.sqrt(Math.random()) * .085; put(2, Math.cos(a) * d, .60 + Math.sin(a) * d, 1); }
+  for (let i = 0; i < 420; i++) { const d = Math.random(), k = i % 2 ? 1 : -1; put(2, k * (.1 + d * .95), .60 + k * d * .16 + jig(.05 + .20 * d), 1 - .8 * d); }
+  for (let line = 0; line < 9; line++) for (let i = 0; i < 95; i++) { const x = i / 94 * 2 - 1, d = line / 8; put(3, x * (1 - .12 * d), .34 * Math.exp(-((x + .12 - d * .3) ** 2) * 7) * (1 - d * .5) - d * .52 + .05 * Math.sin(x * 9 + line), (1 - x * x * .8) * (1 - .55 * d)); }                          // one wave
+  for (let i = 0, n = out.length; i < n; i += 4) put(out[i + 3] | 0, out[i] + jig(.03), out[i + 1] + jig(.03), out[i + 2]);
+  for (let n = 0; n < 5; n++) for (let i = 0, m = 2100 - n * 260; i < m; i++) out.push((i + Math.random()) / m, Math.random(), Math.random(), 10 + n);
+  return out;
+}
+// The whale follows an arch out of the sea and back. s runs from nose to tail.
+const SPAN = 5.4, HIGH = 1.55, LONG = 3.5;
+// Its body is truly round: how far the back, the belly and the sides reach out from the spine, nose to tail.
+const spline = k => s => { let i = 0; while (i < k.length - 2 && k[i + 1][0] < s) i++;
+  const g = j => { const a = k[Math.max(0, j - 1)], b = k[Math.min(k.length - 1, j + 1)]; return (b[1] - a[1]) / (b[0] - a[0]); };
+  const [x0, y0] = k[i], [x1, y1] = k[i + 1], w = x1 - x0, t = (s - x0) / w, t2 = t * t, t3 = t2 * t;
+  return (2 * t3 - 3 * t2 + 1) * y0 + (t3 - 2 * t2 + t) * w * g(i) + (3 * t2 - 2 * t3) * y1 + (t3 - t2) * w * g(i + 1); };
+const back_ = spline([[0, .035], [.05, .10], [.14, .165], [.24, .25], [.38, .335], [.50, .325], [.64, .245], [.80, .145], [.92, .085], [1, .05]]);
+const belly_ = spline([[0, .045], [.04, .15], [.12, .29], [.24, .40], [.36, .42], [.50, .345], [.64, .225], [.80, .125], [.92, .07], [1, .045]]);
+const sides_ = spline([[0, .05], [.05, .16], [.16, .27], [.32, .37], [.46, .36], [.62, .25], [.78, .135], [.92, .06], [1, .03]]);
+const skins = {};
+function whaleSkin(gap) {                       // dots about this far apart, laid over the whole body once
+  gap = Math.round(gap * 250) / 250; if (skins[gap]) return skins[gap];
+  const body = [], grooves = [], fin = [], fluke = [], arm = [];
+  const skin = (list, s, a, light, size = 1) => { const c = Math.cos(a), h = c > 0 ? back_(s) : belly_(s), b = sides_(s), n = Math.hypot(c / h, Math.sin(a) / b); list.push([s, h * c, b * Math.sin(a), c / h / n, Math.sin(a) / b / n, light, size]); };
+  const lip = s => 1.42 + 2.6 * s - 1.2 * s * s, pale = s => 1.72 + .75 * smooth(.30, .60, s);   // where the mouth runs, and where the pale throat begins
+  for (let i = 0, n = Math.round(LONG / gap / .87); i <= n; i++) { const s = i / n, m = Math.max(5, Math.round(Math.PI * (back_(s) + belly_(s) + 2 * sides_(s)) / 2 / gap));
+    for (let j = 0; j < m; j++) { const a = (j + (i & 1) / 2) / m * 6.28318 - Math.PI, up = Math.abs(a), k = noiseAt(i * 131 + j * 17);
+      let l = .40 + .14 * smooth(.9, 1.7, up) + (k > .97 ? .6 : 0) + .4 * smooth(.05, 0, s);                           // dark back, a few pale scars
+      if (up > pale(s) - .06) l *= smooth(.43, .58, s + .05 * noiseAt(j + 60));
+      if (s > .58) l += .45 * smooth(2.0, 2.8, up);
+      if (s > .03 && s < .25 && Math.abs(up - lip(s)) * belly_(s) < gap * .75) l = 0;                      // the mouth
+      if (Math.hypot((s - .262) * LONG, (up - 1.80) * .3) < gap * 1.5) l = 0;                   // around the eye
+      skin(body, s, a, l); } }
+  for (const k of [-1, 1]) {
+    skin(grooves, .262, k * 1.80, 2.2, .8);
+    for (let i = 0; i < 15; i++) skin(grooves, .025 + .013 * i, k * (i % 3 === 0 ? 1.15 : i % 3 === 1 ? .72 : .22), 1.2, .8);      // the knobs on its head
+    for (let i = 0; i < 11; i++) for (let s = .012; s < .60; s += gap / LONG * .8) { const from = pale(s), a = from + (i + .5) / 11 * (Math.PI - from), room = belly_(s) * (Math.PI - from) / 11 / gap;
+      skin(grooves, s, k * a, 1.12 * smooth(.61, .43, s + .05 * noiseAt(i + 60)), clamp(room * .78, .35, .86)); }                             // the folds of its throat, meeting at the chin
+  }
+  for (let y = 0; y < .27; y += gap * .8) for (let x = -.20 + y * 1.0; x <= .14 + y * .25 - 1.0 * y * y; x += gap * .85) fin.push([.665 + x / LONG, y, .62 + 2.2 * y]);
+  for (let v = 0; v <= 1; v += gap / .66) { const lead = .02 + .34 * v ** 1.5, trail = .30 + .12 * Math.sin(v * 3.1) - .06 * (1 - v) ** 6 * 3 + .02 * v, m = Math.max(1, Math.round((trail - lead) / gap));
+    for (let j = 0; j <= m; j++) for (const k of v ? [-1, 1] : [1]) fluke.push([mix(lead, trail, j / m) + (j === m && Math.round(v * 40) % 3 === 0 ? -.012 : 0), k * v * .66, .75 + .5 * smooth(.5, 1, j / m) + (j === 0 ? .4 : 0)]); }
+  for (let u = 0; u <= 1; u += gap / 1.12) { const w = .27 * (1 - .60 * u) * Math.sqrt(1 - u ** 7) * smooth(-.10, .14, u) + .012, m = Math.max(1, Math.round(w / gap / .9));
+    for (let j = 0; j <= m; j++) arm.push([u, .5 * w - j / m * w + (j === 0 ? .022 * Math.abs(Math.sin(u * 19)) : 0), 1.0 - .35 * noiseAt(Math.round(u * 60) * 7 + j) * (u < .6 ? 1 : .4) + (j === 0 ? .35 : 0)]); }
+  return skins[gap] = {body, grooves, fin, fluke, arm};
+}
+// Where the whale is at time t. It turns slowly on its side as it flies, the way they do.
+function whalePose(t, way, x, z) {
+  const head = t / 4.6 - .1, spine = s => {
+    const p = head - s * LONG / SPAN / 1.15, k = 2 * p - 1, dy = -4 * HIGH * k, n = Math.hypot(SPAN, dy), T = [way * SPAN / n, dy / n, 0], N = [-way * dy / n, SPAN / n, 0];
+    const roll = .30 + .55 * smooth(.15, .95, head) + .42 * s, c = Math.cos(roll), d = Math.sin(roll), bend = .11 * s * s * Math.sin(t * 2.1 - s * 2);
+    return {T, U: [N[0] * c, N[1] * c, d], S: [-N[0] * d, -N[1] * d, c], C: [x + way * (p - .5) * SPAN + N[0] * bend, HIGH * (1 - k * k) - .28 + N[1] * bend, z]};
+  };
+  return {way, spine, at: (f, a, h, b) => [0, 1, 2].map(i => f.C[i] + f.T[i] * a + f.U[i] * h + f.S[i] * b), dir: (f, a, h, b) => unit([0, 1, 2].map(i => f.T[i] * a + f.U[i] * h + f.S[i] * b))};
+}
+function drawWhale(pose, t, gap, sun, eye, put) {   // put(place, light, size); light 0 is the dark skin underneath
+  const {spine, at, dir, way} = pose, skin = whaleSkin(gap), tail = spine(1), lights = [], flush = () => { for (const l of lights) put(...l); lights.length = 0; };
+  const shade = (p, n, own, size, thin) => {
+    const v = unit([p[0], p[1] - eye, p[2]]); let f = -dot3(n, v); if (thin && f < 0) { n = n.map(q => -q); f = -f; } if (f < (thin ? 0 : .02)) return;
+    put(p, 0, 1); if (!own) return;
+    const lit = Math.max(0, dot3(n, sun)), sky = .5 + .5 * n[1], h = unit([sun[0] - v[0], sun[1] - v[1], sun[2] - v[2]]), wet = Math.max(0, dot3(n, h)) ** 14, rim = (1 - f) ** 3 * sky;
+    const glow = own * (.24 + .30 * sky + .62 * lit) + .55 * wet + .35 * rim;
+    lights.push([p, (thin ? .84 * (1 - Math.exp(-glow * 1.15)) : glow) * (thin ? .55 + .45 * smooth(0, .6, f) : .34 + .66 * smooth(0, .75, f)), size]); };
+  const arm = k => { const f = spine(.275), beat = Math.sin(t * 1.35 + (k > 0 ? .5 : 0)), D = k > 0 ? dir(f, -.50 - .15 * beat, -.62 + .42 * beat, .85) : unit([f.T[0] * -.62 - f.T[1] * way * (.22 + .72 * beat), f.T[1] * -.62 + f.T[0] * way * (.22 + .72 * beat), -.38]), root = at(f, 0, -.20, k * .27);
+    let K = f.T.map((q, i) => q - D[i] * dot3(f.T, D)); K = unit(K); const n = unit(cross(D, K));
+    for (const [u, c, l] of skin.arm) shade([0, 1, 2].map(i => root[i] + D[i] * u * 1.12 + K[i] * (c - .20 * u * u) + n[i] * .10 * u * u * beat), n, l * (.45 + .75 * smooth(0, .55, u + c * .5)), 1, true); flush(); };
+  arm(1);
+  const pitch = .55 * Math.sin(t * 2.1 - 2.9) - .25, cp = Math.cos(pitch), sp = Math.sin(pitch), fn = dir(tail, sp, cp, 0);
+  for (const [a, b, l] of skin.fluke) shade(at(tail, -a * cp, a * sp + .30 * b * b * Math.cos(t * 2.1 - 2.9), b), fn, l, 1, true); flush();
+  let last = -1, f; const ring_ = s => { if (s !== last) { f = spine(s); last = s; } return f; };
+  for (const [s, y, l] of skin.fin) { ring_(s); shade(at(f, 0, back_(s) + y - .05, 0), dir(f, 0, .25, -1), l, 1, true); } flush();
+  for (const [s, h, b, nh, nb, l, z] of skin.body) { ring_(s); shade(at(f, 0, h, b), dir(f, s < .12 ? .5 - s * 4 : 0, nh, nb), l, z); }
+  for (const [s, h, b, nh, nb, l, z] of skin.grooves) { ring_(s); const p = at(f, 0, h, b), n = dir(f, s < .12 ? .5 - s * 4 : 0, nh, nb); shade(p, n, l, z); } flush();
+  arm(-1);
+}
+const toScreen = (X, Y, Z, lift = 0) => { const eye = S.cam[3]; return [1.4 * X / Z / A, .08 - 1.4 * (eye - Y) / Z, Z / (Z + 3) * 2 - 1 - lift]; };
+function splash(x, z, n, power) {
+  for (let i = 0; i < n; i++) { const a = rand(0, 6.28), f = Math.random(); drops.push({x: x + rand(-.3, .3), y: 0, z: z + rand(-.2, .2), a: Math.cos(a) * f * power * .9, b: rand(.5, 1) * power * (1.9 - f), c: Math.sin(a) * f * .5, s: rand(1, 2.8)}); }
+  ring(x, z, 2.6); sound.splash(power);
+}
+function visit(dt, before) {
+  if (S.glide === null && !dragging) for (const p of plan) if (!p.done && before < p.u && S.u >= p.u && S.u - before < .01) { p.done = true; if (S.storm >= .3 || p.kind === 'birds' && S.clock - flown < 170) continue; if (p.kind === 'birds') flown = S.clock; arrive(p.kind); }
+  if (S.u < before - .5) expect(0, false);
+  for (const g of guests) {
+    g.t += dt;
+    if (g.kind === 'whale') { const head = g.t / 4.6 - .1, edge = p => g.x + g.way * (p - .5) * SPAN;
+      if (!g.out && head > .06) { g.out = true; splash(edge(.06), g.z, 260, 1.5); } if (!g.back && head > .97) { g.back = true; splash(edge(.95), g.z, 420, 2.1); }
+      const pose = whalePose(g.t, g.way, g.x, g.z), end = head - LONG / SPAN / 1.15;
+      for (let n = Math.min(12, dt * 260 * (1.1 - .5 * clamp(head)) + Math.random()) | 0; n > 0; n--) { const s = Math.random(), a = rand(1.5, 4.7), p = pose.at(pose.spine(s), 0, belly_(s) * Math.cos(a), sides_(s) * Math.sin(a)); if (p[1] > .12) drops.push({x: p[0], y: p[1], z: g.z - .1, a: g.way * rand(.2, .7), b: rand(-.2, .5), c: 0, s: rand(.7, 1.7)}); }
+      for (const q of [.05, .95]) if (head > q && end < q) for (let n = dt * 150 + Math.random() | 0; n > 0; n--) drops.push({x: edge(q) + rand(-.38, .38), y: 0, z: g.z - rand(0, .3), a: rand(-.5, .5), b: rand(.3, 1.25), c: 0, s: rand(.8, 2.2)}); }
+  }
+  const rush = S.glide !== null || dragging || S.storm > .75;
+  for (const g of guests) g.here = clamp((g.here ?? 1) - (rush ? dt * 1.6 : 0));
+  guests = guests.filter(g => g.t < g.life && g.here > 0);
+  for (const d of drops) { d.b -= dt * 3.1; d.x += d.a * dt; d.y += d.b * dt; d.z += d.c * dt; } drops = drops.filter(d => d.y > -.1);
+}
+function visitors(paint) {
+  const dark = tint.deep.map(v => v * .5);
+  // the lighthouse, far away on the horizon, from dusk until the fire
+  const lit = tower.on ? window_(S.u, .235, .30, .52, .57) : 0;
+  if (lit > .01) {
+    const x = tower.x, rock = [], stone = [], glow = [], far = 13, px1 = 2 / innerHeight, k = Math.max(.8, innerHeight / 800), lamp = .262, on = smooth(.27, .31, S.u) * lit;
+    const put = (list, dx, y, size) => list.push(x + dx / A, y, .996, size * k);
+    const step_ = 2.3 * px1 * k;
+    for (let y = .070; y < .125; y += step_) for (let dx = -.17; dx <= .17; dx += step_) {      // a rocky island
+      const top = .072 + .040 * Math.exp(-((dx / .085) ** 2)) + .014 * wander(dx * 55 + 9) * Math.exp(-((dx / .13) ** 4)); if (y > top) continue;
+      put(rock, dx, y, 3.4); if (top - y < step_ * 1.3 && dx * tower.x < .02) put(stone, dx, y, 1.1);
+    }
+    for (let y = .108; y < .240; y += step_) { const t = (y - .108) / .132, w = .0175 - .0070 * t, dark = Math.floor(t * 5) % 2;   // the tower, in painted bands
+      const n = Math.round(w * 2 / step_); for (let i = 0; i <= n; i++) { const e = i / n * 2 - 1; put(rock, e * w, y, 3.4); if (!dark) put(stone, e * w, y, 2.6 - 1.5 * smooth(-.2, 1, e * Math.sign(tower.x))); } }
+    for (let e = -1; e <= 1.001; e += .125) { put(rock, e * .0165, .242, 2.8); put(rock, e * .0165, .2475, 1.3); put(rock, e * .0105 , .277, 2.8); put(rock, e * .0065, .283, 2.6); }   // gallery and roof
+    put(rock, 0, .289, 2.4); put(rock, 0, .294, 1.6); for (const e of [-1, 1]) for (let y = .25; y < .276; y += .005) put(rock, e * .0095, y, 1.5);
+    paint(rock, dark.map(v => v * .75), dark, lit); paint(stone, tint.cloud.map((v, i) => mix(tint.deep[i], v, .62)), dark, lit);
+
+    // Two beams turn in real depth: while one swings away over the horizon, the other passes over your head
+    const turn = S.clock * .42, X0 = x * A * far / 1.4, Y0 = (lamp - .08) * far / 1.4; let facing = 0;
+    for (let arm = 0; arm < 2; arm++) {
+      const a = turn + arm * Math.PI, ca = Math.cos(a), sa = Math.sin(a); facing = Math.max(facing, sa);
+      for (let i = 0; i < 2000; i++) {
+        const d = ((i * .6180339 + .004) % 1) ** .85, w = Math.sqrt(noiseAt(i + 700)) * (.03 + d * .85), t = noiseAt(i + 1400) * 6.283, len = d * 17, X = X0 + ca * len - sa * Math.cos(t) * w, Z = far - sa * len - ca * Math.cos(t) * w;
+        if (Z < 1.1) continue; const Y = Y0 + Math.sin(t) * w, sx = 1.4 * X / Z / A, sy = .08 + 1.4 * Y / Z; if (Math.abs(sx) > 1.25 || sy > 1.4) continue;
+        glow.push(sx, sy, .995, (1 - d) ** 1.15 * clamp(1.5 + 7 / Z, 1.5, 3.4) * (1.05 - .5 * noiseAt(i + 700)) * k);
+      }
+    }
+    if (on > .01 && glow.length) paint(glow, [1, .93, .74], [1, 1, 1], on * .85);
+    const lens = [], shine = .35 + .65 * Math.max(0, facing) ** 6;                                  // the lamp never goes out, it only brightens
+    for (let i = 0; i < 130; i++) { const a = i * 2.399963, q = Math.sqrt(i / 130), R = q * (.012 + .040 * shine); lens.push(x + Math.cos(a) * R / A, lamp + Math.sin(a) * R, .994, (1.0 + 3.6 * (1 - q) ** 2) * (1 - q ** 4) * k); }
+    for (let i = 0; i < 260; i++) {               // its light on the water
+      const d = i / 260, y = .064 - d * .34, z = 1.57 / (.08 - y), blink = smooth(.35, .8, wander(S.clock * 1.6 + i * 7.3));
+      lens.push(x + (noiseAt(i + 210) - .5) * (.014 + d * .10) / A, y, z / (z + 3) * 2 - 1.03, blink * (1.1 + 2 * d) * (1 - d * .6) * (.45 + .55 * shine) * k);
+    }
+    if (on > .01) paint(lens, [1, .94, .76], [1, 1, 1], on);
+  }
+  for (const g of guests) {
+    const dots = [];
+    if (g.kind === 'birds') {
+      const day = (S.u + .025) % 1 / .285, sun = unit([mix(-.62, .62, clamp(day)) * A, .25 + Math.sin(clamp(day) * Math.PI) * .8, .55]);
+      const order = g.flock.slice().sort((a, b) => b.row - a.row); for (const b of order) flyBird(dots, g, b, sun);
+      if (dots.length) paint(dots, tint.cloud.map(v => mix(v, 1, .35)), dark, smooth(0, 3, g.t) * (g.here ?? 1));
+    }
+    if (g.kind === 'whale') {
+      const unitPx = 1.4 / g.z * innerHeight / 2, gap = Math.max(2.5, innerHeight / 270) / unitPx, day = (S.u + .025) % 1 / .285, high = day < 1 ? day : (S.u - .27) / .22;
+      const sun = unit([mix(-.62, .62, clamp(high)) * A * 4 - g.x * .5, 2.6, -1.5]), G = gap * unitPx;
+      drawWhale(whalePose(g.t, g.way, g.x, g.z), g.t, gap, sun, S.cam[3], (p, l, z) => { if (p[1] < -.7) return;
+        const m = toScreen(p[0], p[1], p[2], l ? .004 : .002); m[2] = Math.min(m[2], g.z / (g.z + 3) * 2 - 1 - (l ? .004 : .002)); dots.push(m[0], m[1], m[2], l ? G * Math.min(1.12, l * z) : -G * 1.5); });
+      if (dots.length) paint(dots, tint.sea.map((v, i) => mix(v, mix(tint.body[i], 1, .5), .38)), tint.deep.map(v => v * .72), g.here ?? 1);
+    }
+    if (g.kind === 'star') {
+      const e = 1 - (1 - Math.min(1, g.t / 1.1)) ** 2, end = 1 - smooth(.7, 1.7, g.t);
+      for (let i = 0; i < 150; i++) { const back = i / 150, k = e - back * .55 * Math.min(1, g.t * 2.2); if (k < 0) continue; const w = noiseAt(i) - .5;
+        dots.push(g.x + g.way * k * g.long / A, g.y - k * g.dip + w * .012 * back - back * g.t * .012, .99, (3.8 * (1 - back) ** 1.6 + .5) * end * (.7 + .6 * noiseAt(i + 9))); }
+      if (dots.length) paint(dots, [1, .98, .9], [1, 1, 1], end * (g.here ?? 1));
+    }
+  }
+  if (drops.length) paint(drops.flatMap(d => { const m = toScreen(d.x, d.y, d.z, .01); return [m[0], m[1], m[2], d.s]; }), tint.sea, tint.sea, .95);
+}
+
+// ---------- Sound, made from nothing but noise and tones. Silent until switched on ----------
+const sound = (() => {
+  let ac, master, wet, on = false, L, wait = 0, sleep = 0, volume = .7;
+  const waves = [{p: .1, len: 8, size: .8}, {p: .6, len: 10, size: .6}];
+  const buffers = {};
+  function noise(kind, secs) {                  // two different channels, so it surrounds you
+    const n = ac.sampleRate * secs | 0, b = ac.createBuffer(2, n, ac.sampleRate), fade = ac.sampleRate * .5 | 0;
+    for (let c = 0; c < 2; c++) {
+      const d = b.getChannelData(c); let low = 0, p = [0, 0, 0, 0, 0, 0];
+      for (let i = 0; i < n; i++) { const w = Math.random() * 2 - 1;
+        if (kind === 'deep') d[i] = (low = (low + .02 * w) / 1.02) * 3.5;
+        else if (kind === 'soft') {             // equal energy in every octave, like moving air
+          p[0] = .99886 * p[0] + w * .0555179; p[1] = .99332 * p[1] + w * .0750759; p[2] = .969 * p[2] + w * .153852; p[3] = .8665 * p[3] + w * .3104856; p[4] = .55 * p[4] + w * .5329522; p[5] = -.7616 * p[5] - w * .016898;
+          d[i] = (p[0] + p[1] + p[2] + p[3] + p[4] + p[5] + w * .5362) * .16;
+        } else d[i] = w; }
+      for (let i = 0; i < fade; i++) { const t = i / fade; d[i] = d[i] * Math.sqrt(t) + d[n - fade + i] * Math.sqrt(1 - t); }   // the end melts into the start
+    }
+    return [b, secs - .5];
+  }
+  function layer(kind, type, freq, q = .7, echo = 0, pan = 0, clear = 0) {   // clear: takes away the mud below this pitch
+    const s = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain(), p = ac.createStereoPanner();
+    [s.buffer, s.loopEnd] = buffers[kind]; s.loop = true; f.type = type; f.frequency.value = freq; f.Q.value = q; g.gain.value = 0; p.pan.value = pan;
+    let from = s; if (clear) { from = ac.createBiquadFilter(); from.type = 'highpass'; from.frequency.value = clear; s.connect(from); }
+    from.connect(f).connect(g).connect(p).connect(master); if (echo) { const e = ac.createGain(); e.gain.value = echo; p.connect(e).connect(wet); }
+    s.start(0, Math.random() * 3); return {g: g.gain, f: f.frequency};
+  }
+  function chord(notes, type, cut) {
+    const g = ac.createGain(), f = ac.createBiquadFilter(); g.gain.value = 0; f.type = 'lowpass'; f.frequency.value = cut;
+    const osc = notes.map((n, i) => { const o = ac.createOscillator(), a = ac.createGain(), l = ac.createOscillator(), d = ac.createGain();
+      o.type = type; o.frequency.value = n; a.gain.value = .55 / notes.length; l.frequency.value = .05 + i * .023; d.gain.value = .4 / notes.length; l.connect(d).connect(a.gain); o.connect(a).connect(f); o.start(); l.start(); return o; });
+    f.connect(g); g.connect(master); g.connect(wet); return {g: g.gain, osc};
+  }
+  function build() {
+    ac = new (window.AudioContext || window.webkitAudioContext)();
+    const press = ac.createDynamicsCompressor(); press.threshold.value = -16; press.ratio.value = 5; press.connect(ac.destination);
+    master = ac.createGain(); master.gain.value = 0; master.connect(press);
+    wet = ac.createConvolver(); const n = ac.sampleRate * 3.2 | 0, ir = ac.createBuffer(2, n, ac.sampleRate);
+    for (let c = 0; c < 2; c++) { const d = ir.getChannelData(c); let low = 0; for (let i = 0; i < n; i++) { const t = i / n; low += (Math.random() * 2 - 1 - low) * (.65 - .5 * t); d[i] = low * (1 - t) ** 3; } }
+    wet.buffer = ir; const back = ac.createGain(); back.gain.value = .5; wet.connect(back).connect(master);
+    buffers.deep = noise('deep', 7); buffers.air = noise('air', 5); buffers.soft = noise('soft', 11);
+    L = {depth: layer('deep', 'lowpass', 170, .3), surf: [layer('soft', 'lowpass', 600, .2, .12, -.45, 260), layer('soft', 'lowpass', 600, .2, .12, .45, 260)], foam: [layer('air', 'bandpass', 3600, .35, .1, -.3), layer('air', 'bandpass', 4300, .35, .1, .4)],
+      breeze: [layer('soft', 'bandpass', 1100, .3, .1, -.7, 520), layer('soft', 'bandpass', 1300, .3, .1, .7, 520)], gale: [layer('soft', 'bandpass', 520, .55, .15, -.6, 240), layer('soft', 'bandpass', 640, .55, .15, .6, 240)], buffet: layer('deep', 'lowpass', 120, .4),
+      howl: [layer('soft', 'bandpass', 460, 11, .5, -.4, 200), layer('soft', 'bandpass', 690, 15, .5, .5, 200), layer('soft', 'bandpass', 1350, 22, .6, .1, 400)], rain: layer('air', 'bandpass', 3000, .45, 0, -.15), patter: layer('air', 'bandpass', 1150, .6, 0, .2),
+      roar: layer('deep', 'lowpass', 260, .6), hiss: layer('air', 'bandpass', 1900, .5), stars: chord([146.83, 220, 293.66, 329.63, 440, 659.26], 'sine', 2000), hole: chord([55, 55.35, 82.5, 110.4], 'sawtooth', 210), pull: layer('air', 'bandpass', 300, 3, .4),
+      rush: [layer('soft', 'bandpass', 700, .7, .25, -.8, 220), layer('soft', 'bandpass', 900, .7, .25, .8, 220)], engine: layer('deep', 'lowpass', 150, .8)};
+  }
+  const to = (p, v, t = .25) => { if (Number.isFinite(v)) p.setTargetAtTime(v, ac.currentTime, t); };   // a bad number is skipped, never fatal
+  const ready = () => on && ac && ac.state === 'running';
+  function burst(kind, type, from, end, secs, loud, rise = .01, delay = 0, echo = .6) {
+    const t = ac.currentTime + delay, s = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain(), e = ac.createGain();
+    s.buffer = buffers[kind][0]; s.loop = true; f.type = type; f.frequency.setValueAtTime(from, t); f.frequency.exponentialRampToValueAtTime(end, t + secs);
+    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(loud, t + rise); g.gain.exponentialRampToValueAtTime(.0004, t + secs); g.gain.linearRampToValueAtTime(0, t + secs + .03); e.gain.value = echo;
+    s.connect(f).connect(g).connect(master); g.connect(e).connect(wet); s.start(t, Math.random() * 3); s.stop(t + secs + .05);
+  }
+  function tone(path, secs, loud, delay = 0, type = 'sine', rise = .08) {   // path: list of pitches it slides through
+    const t = ac.currentTime + delay, o = ac.createOscillator(), g = ac.createGain(); o.type = type; o.frequency.setValueAtTime(path[0], t);
+    path.slice(1).forEach((f, i) => o.frequency.exponentialRampToValueAtTime(f, t + secs * (i + 1) / (path.length - 1)));
+    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(loud, t + Math.min(rise, secs / 2)); g.gain.setTargetAtTime(0, t + secs * .55, secs * .13); o.connect(g); g.connect(master); g.connect(wet); o.start(t); o.stop(t + secs * 1.6);
+  }
+  return {
+    get on() { return on; }, get context() { return ac; }, get master() { return master; },
+    toggle() { on = !on; if (on && !ac) build(); this.sync(); },
+    volume(v) { volume = v; if (ac) this.sync(); },
+    sync() {                                      // sound stops whenever the world stops
+      if (!ac) return; const live = on && playing && !document.hidden; clearTimeout(sleep);
+      if (live) { ac.resume(); to(master.gain, 1.7 * volume ** 1.8, volume ? .12 : .05); } else { to(master.gain, 0, .12); sleep = setTimeout(() => ac.suspend(), 700); }
+    },
+    tick(dt) {
+      if (!ready() || (wait -= dt) > 0) return; wait = .08;
+      const c = S.clock, u = S.u, fire = NATURE.fire(u), cosmic = NATURE.cosmic(u), hole = Math.max(NATURE.hole(u), S.pull), fall = NATURE.dive(u), warp = NATURE.warp(u), here = (1 - NATURE.noodle(u)) ** 1.5 * smooth(.1, 1, NATURE.arrive(u)), out = 1 - smooth(.94, 1, fall);
+      const quiet = (1 - cosmic * .55) * (1 - fire * .45) * here, storm = S.storm;
+      // waves: each one gathers, breaks, then draws back over itself as foam. No two are the same.
+      to(L.depth.g, (.03 + .15 * storm) * quiet, .6);
+      waves.forEach((w, i) => { w.p += Math.min(.3, .08 + dt) * (1 + storm * .8) / w.len; if (w.p >= 1) { w.p = 0; w.len = rand(6.5, 11); w.size = rand(.45, 1); }
+        const rise = smooth(0, .34, w.p) ** 2, body = rise * (1 - smooth(.36, .95, w.p)), crest = smooth(.24, .36, w.p) * (1 - smooth(.36, .62, w.p)), back = smooth(.34, .48, w.p) * (1 - smooth(.5, 1, w.p));
+        to(L.surf[i].g, (.07 + .80 * body * w.size) * (1 + storm * .7) * quiet, .15); to(L.surf[i].f, 650 + 900 * body + 3200 * crest * w.size, .15); to(L.foam[i].g, (.003 + .044 * back * w.size) * (1 + storm * .6) * quiet, .2); });
+      // wind: light air when it is calm, wild when it storms
+      const pushed = clamp(Math.abs(S.gust) * .6), space = (1 - cosmic * .75) * here;
+      for (let i = 0; i < 2; i++) {
+        const b = i ? gusts(c - .35, 0) : S.blow, own = gusts(c * 1.3, 17 + i * 9), g1 = b * .7 + own * .3, shake = 1 + (wander(c * 6.5 + i * 50) - .5) * .9 * storm, wild = clamp(storm * (.12 + .88 * g1) + pushed * .5);
+        to(L.breeze[i].g, (.045 + .17 * g1 ** 1.5 + .25 * pushed) * (1 - storm * .3) * space, .3); to(L.breeze[i].f, 1100 + 1300 * g1 + 900 * pushed, .3);
+        to(L.gale[i].g, 1.0 * wild ** 1.5 * shake * space, .09); to(L.gale[i].f, 420 + 1300 * wild ** 1.6, .14);
+      }
+      const roar = storm * S.blow; to(L.buffet.g, .5 * roar ** 1.5 * (.4 + 1.2 * wander(c * 4.7)) * space, .07);
+      [[340, 560, 5.2, 0], [520, 800, 5.0, 23], [1050, 1300, 3.4, 51]].forEach(([low, wide, amount, seed], i) => { const h = clamp(S.blow * .65 + gusts(c * 1.5, seed + 5) * .45);
+        to(L.howl[i].g, amount * storm * h ** (2.4 + i) * space, .16); to(L.howl[i].f, low + wide * h ** 1.5 + 45 * Math.sin(c * (2.1 + i)) * h, .16); });
+      to(L.rain.g, .06 * S.rain * here); to(L.patter.g, .065 * S.rain * here);
+      to(L.roar.g, .95 * fire * (.8 + .2 * Math.sin(c * 3.1) * Math.sin(c * 1.3))); to(L.hiss.g, .028 * fire);
+      to(L.stars.g, .26 * cosmic * (1 - hole * .6) * here, .8); to(L.hole.g, .42 * hole * (1 + .5 * fall) * out, .15);
+      L.hole.osc.forEach((o, i) => to(o.frequency, [55, 55.35, 82.5, 110.4][i] * (1 - .35 * fall)));
+      to(L.pull.g, .34 * smooth(.05, .9, fall) * out, .1); to(L.pull.f, 220 + 1500 * fall * fall);      // the pull, then sudden silence
+      const end = NATURE.light(u); L.rush.forEach((l, i) => { to(l.g, warp * (.55 + .5 * wander(c * 3.3 + i * 40)), .1); to(l.f, 420 + 900 * warp + 1500 * end + 500 * wander(c * 1.7 + i * 70), .15); }); to(L.engine.g, .55 * warp * (1 - end * .6), .2);
+      for (let i = 0; i < 4; i++) if (Math.random() < fire * .5) burst('air', 'bandpass', rand(900, 5200), rand(700, 2500), rand(.012, .05), .75 * Math.random() ** 3 + .05, .001, rand(0, .08), .15);
+    },
+    thunder(x) { if (!ready()) return; const far = rand(.15, .9);
+      burst('air', 'lowpass', 5200, 300, .5, .30 * (1 - far * .7), .004, far); burst('deep', 'lowpass', 420, 60, rand(3, 4.5), 2.2, .03, far + .03, .8); burst('deep', 'lowpass', 180, 50, 3.4, 1.5, .5, far + rand(.5, 1), .8); },
+    jump() { if (!ready()) return; tone([55, 70, 330], 2.6, .16, 0, 'sine', 1.2); tone([110, 140, 662], 2.6, .05, 0, 'sine', 1.4); burst('soft', 'bandpass', 300, 3200, 2.8, .5, 2.2); burst('deep', 'lowpass', 420, 60, 3, 1.3, .03, 2.1); },
+    birth() { if (!ready()) return; tone([92, 34], 3.2, .3, 0, 'sine', .01); burst('air', 'lowpass', 300, 4200, 1.1, .13, .5); burst('deep', 'lowpass', 1400, 120, 6, .42, .05);
+      [146.83, 220, 293.66, 369.99, 440, 587.33, 739.99].forEach((f, i) => tone([f, f], 7.5, .085, .25 + i * .22, 'sine', 1.6)); },
+    drop(near) { if (ready()) tone([rand(620, 900) * (1.2 - near * .5), 300], .16, .05 + .05 * near, 0, 'sine', .006); },
+    whale() { if (!ready()) return; tone([150, 235, 190, 310], 2.6, .15, 0, 'sine', .5); tone([301, 468, 382, 618], 2.6, .035, .02, 'sine', .5); tone([260, 180, 120], 2.4, .13, 4.6, 'sine', .5); },
+    splash(p) { if (ready()) { burst('air', 'bandpass', 1500, 420, 1.7, .10 * p, .06); burst('deep', 'lowpass', 500, 120, 1.2, .5 * p, .03); } },
+    star() { if (ready()) [1318.5, 1760, 2217.5].forEach((f, i) => tone([f, f * .985], 1.5, .018, i * .07, 'sine', .02)); },
+    gulls() { if (ready()) for (let i = 0; i < 5; i++) { const f = rand(850, 1050), t = 1.5 + i * rand(.35, 1.6); tone([f, f * 1.45, f * .92], .3, .016, t, 'triangle', .05); } },
+  };
+})();
+
+// ---------- The boat ----------
+function sea(x, z) {                            // the same waves the sea is drawn with
+  const rough = clamp(S.storm + Math.abs(S.wind) * .35, 0, 1.25); let y = 0;
+  for (let n = 0; n < 5; n++) { const len = 8.6 * .66 ** n, k = 6.28318 / len, a = 1.35 + Math.sin(n * 2.4 + .6) * .75;
+    y += len * mix(.0062, .0215, rough) * (n ? 1 : 1.15) * Math.sin((Math.cos(a) * x + Math.sin(a) * z) * k + S.clock * Math.sqrt(9.8 * k) * .42 + n * 1.9); }
+  return y;
+}
+function sail(dt) {
+  const c = S.clock, wild = S.storm, free = (1 - smooth(0, .35, NATURE.dive(S.u))) * smooth(.3, 1, NATURE.arrive(S.u)) * (1 - .6 * NATURE.hole(S.u)) * (calm ? .12 : 1);
+  const here = sea(0, 2), side = sea(1.1, 2) - sea(-1.1, 2), bow = sea(0, 3.4) - sea(0, .8);
+  const most = Math.min(.125, .19 / A, .13 * A + .012), narrow = Math.min(1, A);
+  const goal = [                                // where the water is pushing us
+    clamp(side * mix(.16, .30, wild) + Math.sin(c * .43) * .007 - S.wind * .022 * wild, -most, most),
+    (Math.sin(c * .31) * .022 + side * mix(.10, .16, wild)) * narrow,
+    clamp(-bow * mix(.16, .27, wild) + Math.sin(c * .52 + 1) * .012, -.15, .15),
+    1.16 + .10 * wild + clamp(here * mix(.8, 1.1, wild), -.14, .42),
+  ];
+  // the hull has weight: it lags, overshoots and swings back, and far more so in a storm
+  const pull = mix(5, 15, wild), drag = mix(4, 2.9, wild);
+  const soft = (v, limit) => limit * Math.tanh(v / limit), raw = S.raw; goal[3] -= 1.16;
+  for (let i = 0; i < 4; i++) { S.speed[i] += ((goal[i] * free - raw[i]) * pull - S.speed[i] * drag) * dt; raw[i] += S.speed[i] * dt; }
+  S.cam = [soft(raw[0], most * 1.15) + spiral(S.u).roll, soft(raw[1], .06 * narrow), soft(raw[2], .17), 1.16 + soft(raw[3], raw[3] < 0 ? .14 : .6)];
+}
+
+function step(dt) {
+  S.clock += dt; const before = S.u;
+  if (S.glide !== null) {                       // travelling to a chosen moment: time rushes forward
+    const left = (S.glide - S.u + 1) % 1, go = Math.min(left, dt * (.05 + left * 1.1));
+    S.u = (S.u + go) % 1; if (left - go < .002) { S.u = S.glide; S.glide = null; expect(S.u, true); }
+  } else if (!dragging) S.u = (S.u + dt / CYCLE * (1 - .48 * window_(S.u, .856, .870, .904, .908))) % 1;      // time stretches near the hole
+
+  const inSky = pointer.down && pointer.y > .08, inSea = pointer.down && !inSky;
+  S.hold = pointer.down && pointer.still ? S.hold + dt : 0;
+  const among = NATURE.cosmic(S.u) > .5, held = inSky && S.hold > .35;  // under the stars, holding opens a hole instead
+  S.stir = clamp(S.stir + (held && !among ? dt / 3.5 : -dt / (among ? 3 : 14)));
+  S.pull = clamp(S.pull + (held && among ? dt / 3.5 : -dt / 5)); if (S.u > .86) S.pull = 0;
+  const rush = calm ? .3 : 1, nd = NATURE.noodle(S.u);      // how fast the strands pour in, and the light goes by
+  S.flow = nd ? S.flow + dt * rush * (.03 + .42 * nd * nd) : 0; S.run = NATURE.tunnel(S.u) ? S.run + dt * rush * (.012 + .75 * NATURE.warp(S.u) ** 1.5) : 0;
+  if (before < .914 && S.u >= .914 && S.u - before < .02) sound.jump();
+  const steer = held && among ? 1.6 : .7, k = 1 - Math.exp(-dt * steer);
+  S.hx += ((held && among ? clamp(pointer.x * A, -A * .8, A * .8) : 0) - S.hx) * k; S.hy += ((held && among ? Math.max(.38, pointer.y) : .55) - S.hy) * k;
+  const natural = NATURE.storm(S.u);
+  S.storm = clamp(S.storm + (Math.max(natural, S.stir) - S.storm) * (1 - Math.exp(-dt * 2)));
+  S.rain += (smooth(.5, .85, S.storm) - S.rain) * (1 - Math.exp(-dt * .9));
+  S.gust *= Math.exp(-dt * .35);
+  S.blow = gusts(S.clock, 0);                   // one wind drives the clouds, the rain and the sound
+  S.wind += (.10 + S.blow * .10 + S.storm * (.12 + 1.05 * S.blow) + S.gust - S.wind) * (1 - Math.exp(-dt * (1.4 + S.storm)));
+  S.drift += S.wind * dt * .16;
+
+  if (before < .533 && S.u >= .533 && S.u < .56) lightning(Math.random() * .5 - .25);      // the strike that starts the fire
+
+  visit(dt, before); sound.tick(dt); if (before < BIRTH && S.u >= BIRTH && S.u - before < .02) sound.birth();
+
+  sail(dt);
+
+  // lightning: at most about one strike a second, however hard you press
+  S.bolt += dt; S.next -= dt;
+  if (S.storm > .72 && S.next <= 0) { lightning((Math.random() * 1.5 - .75)); S.next = 3.5 + Math.random() * 5; }
+  if (inSky && S.hold > .35 && S.storm > .5 && S.bolt > 1.3) { lightning(pointer.x); S.next = Math.max(S.next, 2.5); }
+  const b = S.bolt; S.flash = (b < .06 ? b / .06 : Math.exp(-(b - .06) * 3.6)) * (calm ? .15 : .8);
+
+  for (const r of rings) r[2] += dt * (1.6 - .6 * smooth(0, 2, r[2]));
+  if (inSea && S.hold > .3) { const [x, z] = onSea(pointer.x, pointer.y); swell[0] += (x - swell[0]) * .1; swell[1] += (z - swell[1]) * .1; swell[3] = .30 + z * .16; swell[2] = Math.min(1, swell[2] + dt * .8); }
+  else { if (swell[2] > .25 && !swell.sent) { ring(swell[0], swell[1], 1 + swell[2] * 2.4); swell.sent = true; } swell[2] = Math.max(0, swell[2] - dt * 2.6); if (!swell[2]) swell.sent = false; }
+}
+
+function draw() {
+  if (!gl) return;
+  colours(S.u, S.storm);
+  // one light in the sky: the sun from dawn to dusk, then the moon
+  const day = (S.u + .025) % 1 / .285, sun = day < 1, t = sun ? day : (S.u - .27) / .22;
+  const lift = Math.sin(clamp(t) * Math.PI), tallness = A < 1 ? .62 : .72;
+  const body = [mix(-.62, .62, clamp(t)) * (A < 1 ? .8 : .72), .08 - .17 + lift * (sun ? tallness : tallness * .84), smooth(0, .16, lift), sun ? 0 : 1];
+  const night = S.u < BIRTH ? smooth(.245, .31, S.u) : 0, reach = reachOf(), disc = Math.min(DISC, Math.PI * (reach * innerHeight / 2 / 2.05) ** 2 | 0);
+  const dive = NATURE.dive(S.u), turn = smooth(0, .46, dive), near = (1 + (A < 1 ? .30 : .62) * NATURE.loom(S.u)) * closer(S.u);      // it grows as anything does when you fall towards it
+  const whirl = spiral(S.u), hx = mix(S.hx, 0, turn), hy = mix(S.hy - .05 * NATURE.loom(S.u), .08, turn) - .08, wc = Math.cos(whirl.roll), ws = Math.sin(whirl.roll);
+  const solid = (1 - smooth(.1, 1.8, NATURE.stream(S.u))) * (1 - smooth(.05, .45, NATURE.noodle(S.u))) * smooth(.05, .5, NATURE.arrive(S.u));
+  gl.viewport(0, 0, W, H); gl.disable(gl.BLEND); gl.enable(gl.DEPTH_TEST); gl.depthMask(true); gl.clear(gl.DEPTH_BUFFER_BIT);
+  const use = (p, b) => {
+    gl.useProgram(p.p); const u = p.u, f = (k, v) => u[k] && gl.uniform1f(u[k], v), c = (k, v) => u[k] && gl.uniform3fv(u[k], v);
+    f('A', A); f('clock', S.clock); f('storm', S.storm); f('wind', S.wind); f('flash', S.flash); f('px', px); f('dens', share < 1 ? 1.2 : 1);
+    f('fire', NATURE.fire(S.u) * (1 - S.stir * .9)); f('cosmic', NATURE.cosmic(S.u)); f('hole', Math.max(NATURE.hole(S.u), smooth(0, 1, S.pull)));
+    for (const k of ['stream', 'dive', 'noodle', 'tunnel', 'warp', 'light', 'arrive']) f(k, NATURE[k](S.u)); f('tall', innerHeight / 2); f('still', calm ? .35 : 1); f('flow', S.flow); f('run', S.run); f('solid', solid); f('before', S.u < BIRTH ? 1 : 0);
+    if (u.fall) gl.uniform4f(u.fall, ...whirl.ax, whirl.tilt, whirl.swirl); if (u.grid) gl.uniform2fv(u.grid, grid); if (u.cam) gl.uniform4fv(u.cam, S.cam); if (u.hc) gl.uniform3f(u.hc, hx * wc + hy * ws + whirl.x, .08 + hy * wc - hx * ws + whirl.y, (A < 1 ? .0385 * Math.min(1, A * 2.15) : .044) * near); if (u.origin) gl.uniform2f(u.origin, S.fx, S.fz);
+    f('rain', S.rain); f('drift', S.drift); f('gap', skyGap); f('night', night); f('discN', disc); f('reach', reach); f('age', S.bolt);
+    if (u.body) gl.uniform4fv(u.body, body); if (u.strike) gl.uniform2fv(u.strike, S.strike);
+    if (u.rings) gl.uniform4fv(u.rings, rings.flat()); if (u.swell) gl.uniform4fv(u.swell, swell.slice(0, 4));
+    c('top', tint.top); c('low', tint.low); c('cloud', tint.cloud); c('deep', tint.deep); c('seaCol', tint.sea); c('bodyCol', tint.body);
+    gl.bindBuffer(gl.ARRAY_BUFFER, buf[b]); gl.vertexAttribPointer(0, 4, gl.FLOAT, false, 0, 0);
+  };
+  gl.depthMask(false); use(P.air, 'quad'); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+  gl.enable(gl.BLEND); gl.depthMask(true); if (solid > 0) { use(P.solid, 'mesh'); gl.drawElements(gl.TRIANGLES, count.mesh, gl.UNSIGNED_SHORT, 0); }
+  gl.depthMask(false);
+  if (solid === 1) { use(P.disc, 'disc'); gl.drawArrays(gl.POINTS, 0, disc); }      // below the horizon it must stay hidden
+  use(P.sky, 'sky'); gl.drawArrays(gl.POINTS, 0, count.sky * share | 0);
+  if (NATURE.tunnel(S.u) < 1 && NATURE.hole(S.u) + S.pull > .3) { use(P.inner, 'inner'); gl.drawArrays(gl.POINTS, 0, count.inner); }
+  if (NATURE.fire(S.u) > 0) { use(P.sea, 'floor'); gl.drawArrays(gl.POINTS, 0, count.floor * share | 0); }
+  use(P.sea, 'sea'); gl.drawArrays(gl.POINTS, 0, count.sea * share | 0);
+  visitors((dots, a, b, fade) => {
+    use(P.guest, 'guest'); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(dots), gl.DYNAMIC_DRAW);
+    gl.uniform3fv(P.guest.u.toneA, a); gl.uniform3fv(P.guest.u.toneB, b); gl.uniform1f(P.guest.u.fade, fade); gl.drawArrays(gl.POINTS, 0, dots.length / 4);
+  });
+  if (NATURE.light(S.u) > 0) { gl.disable(gl.DEPTH_TEST); use(P.veil, 'quad'); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); }
+  if (S.bolt < 2.5 && boltDots) { gl.disable(gl.DEPTH_TEST); use(P.bolt, 'bolt'); gl.drawArrays(gl.POINTS, 0, boltDots); }
+  controls();
+}
+
+// ---------- Touch ----------
+const pointer = {x: 0, y: 0, down: false, still: true, sx: 0, sy: 0, last: null};
+const onSea = (x, y) => { const z = clamp(1.4 * S.cam[3] / Math.max(.02, .08 - y), 1.1, 30); return [x * A * z / 1.4, z]; };
+const locate = e => {                          // undo the boat's movement, so you touch what you see
+  const [roll, dx, dy] = S.cam, x = (e.clientX / innerWidth * 2 - 1) * A - dx, y = 1 - e.clientY / innerHeight * 2 - dy - .08, a = Math.cos(roll), b = Math.sin(roll);
+  pointer.x = (a * x + b * y) / A; pointer.y = -b * x + a * y + .08;
+};
+cv.addEventListener('pointerdown', e => {
+  locate(e); cv.setPointerCapture(e.pointerId);
+  Object.assign(pointer, {down: true, still: true, sx: e.clientX, sy: e.clientY, last: [e.clientX, e.clientY]});
+  const p = onSea(pointer.x, pointer.y); if (pointer.y < .08) { ring(p[0], p[1], 1.3); sound.drop(clamp(1.6 / p[1])); swell[0] = p[0]; swell[1] = p[1]; }
+  if (!playing) { playing = true; label(); start(); }
+  $('hint').classList.add('gone');
+});
+cv.addEventListener('pointermove', e => {
+  locate(e); if (!pointer.last) { pointer.last = [e.clientX, e.clientY]; return; }
+  const dx = e.clientX - pointer.last[0], dy = e.clientY - pointer.last[1], far = Math.hypot(dx, dy);
+  if (Math.hypot(e.clientX - pointer.sx, e.clientY - pointer.sy) > 14) pointer.still = false;
+  if (pointer.y > .08) { if (pointer.down) S.gust = clamp(S.gust + dx / innerWidth * 5, -2.2, 2.2); pointer.last = [e.clientX, e.clientY]; }
+  else if (far > 34) { ring(...onSea(pointer.x, pointer.y), pointer.down ? .8 : .32); pointer.last = [e.clientX, e.clientY]; }
+});
+for (const n of ['pointerup', 'pointercancel']) cv.addEventListener(n, () => { pointer.down = false; pointer.last = null; });
+cv.addEventListener('pointerleave', () => { pointer.last = null; });
+
+// ---------- Controls ----------
+const time = $('time'), play = $('play'), loud = $('sound'), page = document.body;
+document.documentElement.style.setProperty('--journey', `linear-gradient(90deg,${MOMENTS.map(m => `${m.mark} ${m.at * 100}%`)},${MOMENTS[0].mark})`);
+time.innerHTML = MOMENTS.map((m, i) => `<button id="m${i}" aria-label="${m.name}" style="--at:${m.at}"><span>${m.name}</span></button>`).join('') + '<input id="u" type="range" min="0" max="1000" step="1" aria-label="Moment in the cycle">';
+const slider = $('u'), names = MOMENTS.map((_, i) => $('m' + i));
+let dragging = false, rest = 0, shown = '';
+names.forEach((b, i) => b.addEventListener('click', () => { S.glide = MOMENTS[i].at; S.stir = 0; playing = true; label(); start(); }));
+slider.addEventListener('pointerdown', () => { dragging = true; S.glide = null; });
+addEventListener('pointerup', () => { if (dragging) expect(S.u, true); dragging = false; });
+slider.addEventListener('input', () => { S.glide = null; S.u = Math.min(.999, slider.value / 1000); if (!playing) { settle(); draw(); } });
+play.addEventListener('click', () => { playing = !playing; label(); if (playing) start(); });
+for (const n of ['pointermove', 'pointerdown', 'keydown']) addEventListener(n, wake, {passive: true});
+function settle() { S.storm = NATURE.storm(S.u); S.rain = smooth(.5, .85, S.storm); }
+function wake() { page.classList.remove('idle'); clearTimeout(rest); if (playing) rest = setTimeout(() => page.classList.add('idle'), 3500); }
+function label() { play.classList.toggle('on', playing); play.ariaLabel = play.title = playing ? 'Pause' : 'Play'; sound.sync(); wake(); }
+const level = $('level');
+function speaker() {                            // keep the button, the line and the sound in step
+  const v = +level.value, live = sound.on && v > 0; level.style.setProperty('--v', v + '%');
+  loud.classList.toggle('on', live); loud.classList.toggle('low', v < 45); loud.setAttribute('aria-pressed', live); loud.ariaLabel = loud.title = live ? 'Turn sound off' : 'Turn sound on';
+}
+loud.addEventListener('click', () => { if (sound.on && +level.value === 0) level.value = 50; else sound.toggle(); if (sound.on && +level.value === 0) level.value = 50; sound.volume(level.value / 100); speaker(); });
+level.addEventListener('input', () => { if (!sound.on && +level.value > 0) sound.toggle(); sound.volume(level.value / 100); speaker(); try { localStorage.setItem('living-world-volume', level.value); } catch {} });
+try { const kept = localStorage.getItem('living-world-volume'); if (kept !== null) level.value = Math.max(10, kept); } catch {}
+sound.volume(level.value / 100); speaker();
+document.addEventListener('visibilitychange', () => sound.sync());
+const css = c => `rgb(${c.map(v => Math.round(v * 255))})`;
+function controls() {
+  if (!dragging) slider.value = S.u * 1000;
+  const p = (S.u * 100).toFixed(1); let i = MOMENTS.length - 1; while (i > 0 && MOMENTS[i].at - (i > 7 ? .01 : .035) > S.u) i--;
+  const key = p + css(tint.deep); if (key === shown) return; shown = key;
+  slider.setAttribute('aria-valuetext', MOMENTS[i].name);
+  names.forEach((b, k) => b.setAttribute('aria-current', k === i));
+  const root = document.documentElement.style; root.setProperty('--chip', css(tint.deep.map(v => v * .8))); root.setProperty('--ink', css(tint.sea.map(v => mix(v, 1, .35))));
+}
+
+let last = 0, running = false, slow = 0;
+function frame(ms) {
+  const dt = clamp((ms - last) / 1000 || 0, 0, .05); last = ms;   // never backwards, whatever the browser reports
+  step(dt); draw();
+  slow = Math.max(0, slow + (dt > .036 ? 1 : -2)); if (slow > 60 && share === 1) {              // struggling? fewer pixels first, then slightly fewer dots
+    slow = 0; if (soft > .6) { soft -= .2; resize(); } else share = .8;
+  }
+  if (playing) requestAnimationFrame(frame); else running = false;
+}
+function start() { if (!running && gl) { running = true; last = performance.now(); requestAnimationFrame(frame); } }
+addEventListener('resize', resize);
+cv.addEventListener('webglcontextlost', e => e.preventDefault());
+cv.addEventListener('webglcontextrestored', () => { setup(); resize(); });
+if (gl) setup(); else $('hint').textContent = 'This world needs WebGL 2, which this browser has turned off.';
+expect(S.u, true); settle(); label(); resize();
+if (gl) setTimeout(() => $('hint').classList.add('gone'), 9000);
+if (playing) start();
+}
+</script>
+</body>
+</html>
