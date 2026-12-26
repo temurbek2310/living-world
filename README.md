@@ -105,6 +105,10 @@ There is nothing to install or build, and it works offline.
 | Sound | Web Audio API |
 | Layout | HTML and CSS, all inside `index.html` |
 
+## Licence
+
+The code is available under the [MIT License](LICENSE).
+
 ---
 
 <sub>The previews were recorded from the project itself, frame by frame.</sub>
