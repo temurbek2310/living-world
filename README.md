@@ -16,6 +16,9 @@ Dawn, day, dusk and night. A storm, a fire, the stars, a black hole, and rebirth
 
 </div>
 
+> [!WARNING]
+> **Flashing lights and fast motion.** This project includes lightning flashes, rapid streaks of light, spinning and camera movement. If you are sensitive to flashing lights or motion, please take care.
+
 ## About the project
 
 Living World is an interactive piece of digital art that runs in the browser. One simple element, a dot of light, builds everything you see: water, clouds, fire, a whale, the stars and a black hole.
